@@ -241,13 +241,17 @@ print(res.json()['url'])</code></pre>
   <script>
     const SOURCE_NAMES = {
       nekosbest: 'nekos.best', nekoslife: 'nekos.life', kawaiired: 'kawaii.red', otakugif: 'OtakuGIFs',
-      purrbot: 'PurrBot', gifukai: 'Gifukai', giphy: 'GIPHY', konachan: 'Konachan', nekosapi: 'NekosAPI',
+      purrbot: 'PurrBot', gifukai: 'Gifukai', safebooru: 'Safebooru', klipy: 'KLIPY',
+      giphy: 'GIPHY', konachan: 'Konachan', nekosapi: 'NekosAPI',
       e621: 'e621', xbooru: 'Xbooru', tbib: 'TBIB', yandere: 'yande.re', donmai: 'Danbooru',
       rule34: 'Rule34', gelbooru: 'Gelbooru'
     };
     // Listed in /sources, but these sources never return a usable SFW GIF for the category.
     // Without this the SFW count would be too high. Another source for the category still counts.
     const DEAD_LISTINGS = new Set(['sfw/konachan/cringe', 'sfw/otakugif/gag']);
+
+    // These only answer once their key is saved in Cloudflare, and /sources doesn't say whether it is.
+    const NEEDS_KEY = new Set(['klipy']);
 
     const $ = id => document.getElementById(id);
     const state = { categories: [], sources: [], routes: {}, mode: 'sfw', loadMs: null, ready: false };
@@ -291,6 +295,16 @@ print(res.json()['url'])</code></pre>
         }
         return source;
       }).sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    // A category that relies only on sources that need a key is counted only if it answers right now.
+    async function checkUnsureCategories() {
+      const unsure = state.categories.filter(c => c.sfw.length && c.sfw.every(key => NEEDS_KEY.has(key)));
+      await Promise.all(unsure.map(async category => {
+        const works = await fetch(`/sfw/${category.name}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+          .then(res => res.ok, () => false);
+        if (!works) category.sfw = [];
+      }));
     }
 
     function renderStats() {
@@ -355,6 +369,7 @@ print(res.json()['url'])</code></pre>
         const schema = await getJson('/schema');
         state.loadMs = Math.round(performance.now() - start);
         readData(schema, await getJson('/sources'));
+        await checkUnsureCategories();
         state.ready = true;
       } catch {
         state.ready = false;

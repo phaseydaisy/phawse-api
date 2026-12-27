@@ -8,6 +8,8 @@ const CORS_HEADERS = {
 	'Expires': '0'
 };
 
+let lastE621RequestAt = 0;
+
 function normalizeCategory(value) {
 	return String(value || '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
 }
@@ -60,6 +62,7 @@ const CATEGORY_FAMILIES = {
 	handshake: ['handshake'],
 	lewd: ['lewd', 'nsfw'],
 	hentai: ['hentai', 'ecchi'],
+	pussy: ['pussy'],
 	blowjob: ['blowjob', 'blow_job', 'bj', 'fellatio', 'suck', 'sucking'],
 	anal: ['anal'],
 	cum: ['cum'],
@@ -109,43 +112,26 @@ const DONMAI_NSFW_TAGS = [
 	'naked', 'nipples', 'oral', 'pussy', 'pussylick', 'strapon', 'uncensored', 'vaginal', 'yaoi', 'yuri', 'trap',
 	'blowjob', 'fuck', 'solo_female', 'solo_male', 'threesome_fff', 'threesome_ffm', 'threesome_mmf', 'thighs', 'underboob', 'zettairyouiki'
 ];
+const BLOCKED_NSFW_AGE_TAGS = new Set(['child', 'cub', 'loli', 'lolicon', 'shota', 'shotacon', 'underage', 'young']);
+// Checked locally on every NSFW result, in addition to the set above. Matches whole words inside a tag, so
+// "oppai_loli" and "loli_(style)" are caught as well as "loli".
+const BLOCKED_NSFW_AGE_WORDS = new Set([
+	'child', 'children', 'kid', 'kids', 'cub', 'cubs', 'loli', 'lolis', 'lolicon', 'shota', 'shotas', 'shotacon',
+	'toddler', 'toddlers', 'toddlercon', 'baby', 'babies', 'infant', 'preteen', 'preteens', 'minor', 'minors',
+	'underage', 'underaged', 'kindergarten', 'kindergartener', 'randoseru'
+]);
+const BLOCKED_NSFW_AGE_PHRASES = ['aged_down', 'age_regression', 'elementary_school', 'little_girl', 'little_boy', 'young_girl', 'young_boy'];
 
 const SFW_PROVIDER_MAP = {
-	waifupics: {
-		supportsAliasTags: false,
-		supportedTags: ['waifu', 'neko', 'cringe', 'hug', 'kiss', 'pat', 'poke', 'slap', 'smile', 'cry', 'wave', 'wink', 'dance', 'blush', 'kick', 'bite', 'lick', 'cuddle', 'highfive', 'handhold'],
-		canonicalToSource: {
-			waifu: 'waifu',
-			neko: 'neko',
-			cringe: 'cringe',
-			hug: 'hug',
-			kiss: 'kiss',
-			pat: 'pat',
-			boop: 'poke',
-			poke: 'poke',
-			slap: 'slap',
-			smile: 'smile',
-			cry: 'cry',
-			wave: 'wave',
-			wink: 'wink',
-			dance: 'dance',
-			blush: 'blush',
-			kick: 'kick',
-			bite: 'bite',
-			lick: 'lick',
-			cuddle: 'cuddle',
-			highfive: 'highfive',
-			handhold: 'handhold'
-		}
-	},
 	nekosbest: {
 		supportsAliasTags: true,
-		supportedTags: ['neko', 'waifu', 'angry', 'hug', 'kiss', 'slap', 'pat', 'poke', 'wave', 'smile', 'highfive', 'handshake', 'bite', 'blush', 'bored', 'cry', 'dance', 'facepalm', 'feed', 'happy', 'laugh', 'nod', 'nom', 'nope', 'nosebleed', 'pout', 'shrug', 'sleep', 'smug', 'stare', 'think', 'thumbsup', 'tickle', 'wink', 'yawn', 'yeet', 'lurk', 'shoot'],
+		supportedTags: ['neko', 'waifu', 'angry', 'hug', 'kiss', 'slap', 'pat', 'poke', 'wave', 'smile', 'highfive', 'handshake', 'bite', 'blush', 'bored', 'cry', 'dance', 'facepalm', 'feed', 'happy', 'laugh', 'nod', 'nom', 'nope', 'pout', 'shrug', 'sleep', 'smug', 'stare', 'think', 'thumbsup', 'tickle', 'wink', 'yawn', 'yeet', 'lurk', 'shoot', 'baka', 'kick', 'wag', 'kitsune', 'handhold'],
 		canonicalToSource: {
 			neko: 'neko',
 			waifu: 'waifu',
 			angry: 'angry',
 			disgust: 'facepalm',
+			cringe: 'facepalm',
 			facepalm: 'facepalm',
 			pout: 'pout',
 			nope: 'nope',
@@ -175,57 +161,11 @@ const SFW_PROVIDER_MAP = {
 			tickle: 'tickle',
 			highfive: 'highfive',
 			happy: 'happy',
-			nosebleed: 'nosebleed'
-		}
-	},
-	nekosapiweb: {
-		supportsAliasTags: true,
-		supportedTags: ['baka', 'bite', 'blush', 'bored', 'cry', 'cuddle', 'dance', 'facepalm', 'feed', 'gag', 'handhold', 'happy', 'highfive', 'hug', 'kick', 'kiss', 'laugh', 'lick', 'nom', 'pat', 'poke', 'pout', 'punch', 'shoot', 'shrug', 'slap', 'sleep', 'smile', 'smug', 'stare', 'tickle', 'wave', 'wink', 'yeet'],
-		canonicalToSource: {
-			disgust: 'facepalm',
-			facepalm: 'facepalm',
-			pout: 'pout',
-			shrug: 'shrug',
-			bored: 'bored',
-			smug: 'smug',
-			boop: 'poke',
-			lurk: 'stare',
-			shoot: 'shoot',
-			poke: 'poke',
-			stare: 'stare',
-			yeet: 'yeet',
-			hug: 'hug',
-			kiss: 'kiss',
-			pat: 'pat',
-			slap: 'slap',
-			smile: 'smile',
-			cry: 'cry',
-			laugh: 'laugh',
-			wave: 'wave',
-			wink: 'wink',
-			dance: 'dance',
-			blush: 'blush',
-			punch: 'punch',
-			bite: 'bite',
-			lick: 'lick',
-			cuddle: 'cuddle',
-			tickle: 'tickle',
-			happy: 'happy',
+			baka: 'baka',
+			kick: 'kick',
+			tail: 'wag',
+			kitsune: 'kitsune',
 			handhold: 'handhold'
-		}
-	},
-	animeapi: {
-		supportsAliasTags: true,
-		supportedTags: ['hug', 'kiss', 'slap', 'pat', 'wave', 'smile', 'cry', 'dance', 'sleep'],
-		canonicalToSource: {
-			hug: 'hug',
-			kiss: 'kiss',
-			slap: 'slap',
-			pat: 'pat',
-			wave: 'wave',
-			smile: 'smile',
-			cry: 'cry',
-			dance: 'dance'
 		}
 	},
 	nekoslife: {
@@ -261,9 +201,10 @@ const SFW_PROVIDER_MAP = {
 	},
 	otakugif: {
 		supportsAliasTags: true,
-		supportedTags: ['hug', 'kiss', 'pat', 'slap', 'poke', 'gag', 'pinch', 'lick', 'cuddle', 'cry', 'wave', 'wink', 'dance', 'smile', 'blush', 'pout', 'facepalm', 'shrug', 'handhold', 'tickle', 'bite', 'laugh'],
+		supportedTags: ['hug', 'kiss', 'pat', 'slap', 'poke', 'gag', 'pinch', 'lick', 'cuddle', 'cry', 'wave', 'wink', 'dance', 'smile', 'blush', 'pout', 'facepalm', 'shrug', 'handhold', 'tickle', 'bite', 'laugh', 'sad', 'nosebleed'],
 		canonicalToSource: {
 			disgust: 'facepalm',
+			cringe: 'facepalm',
 			facepalm: 'facepalm',
 			pout: 'pout',
 			shrug: 'shrug',
@@ -285,41 +226,136 @@ const SFW_PROVIDER_MAP = {
 			bite: 'bite',
 			cuddle: 'cuddle',
 			tickle: 'tickle',
-			handhold: 'handhold'
+			handhold: 'handhold',
+			sad: 'sad',
+			nosebleed: 'nosebleed'
 		}
 	},
 	purrbot: {
-		supportsAliasTags: true,
-		supportedTags: ['angry', 'bite', 'blush', 'comfy', 'cry', 'cuddle', 'dance', 'fluff', 'holo', 'hug', 'kiss', 'kitsune', 'lay', 'lick', 'neko', 'pat', 'poke', 'pout', 'senko', 'shiro', 'slap', 'smile', 'tail', 'tickle'],
+		// SFW only: PurrBot's NSFW results have no tags, so they cannot be age-checked.
+		supportsAliasTags: false,
 		canonicalToSource: {
-			angry: 'angry',
 			bite: 'bite',
 			blush: 'blush',
-			boop: 'poke',
 			comfy: 'comfy',
 			cry: 'cry',
 			cuddle: 'cuddle',
 			dance: 'dance',
+			feed: 'feed',
 			fluff: 'fluff',
-			holo: 'holo',
 			hug: 'hug',
 			kiss: 'kiss',
-			kitsune: 'kitsune',
 			lay: 'lay',
 			lick: 'lick',
 			neko: 'neko',
 			pat: 'pat',
 			poke: 'poke',
 			pout: 'pout',
-			senko: 'senko',
-			shiro: 'shiro',
 			slap: 'slap',
 			smile: 'smile',
 			tail: 'tail',
-			tickle: 'tickle'
+			tickle: 'tickle',
+			holo: 'holo',
+			senko: 'senko',
+			shiro: 'shiro',
+			kitsune: 'kitsune',
+			boop: 'poke'
 		}
 	},
-	tenor: {
+	gifukai: {
+		supportsAliasTags: false,
+		canonicalToSource: {
+			angry: 'angry',
+			bite: 'bite',
+			blush: 'blush',
+			bored: 'bored',
+			cry: 'cry',
+			cuddle: 'cuddle',
+			dance: 'dance',
+			cringe: 'facepalm',
+			facepalm: 'facepalm',
+			feed: 'feed',
+			handhold: 'handhold',
+			handshake: 'handshake',
+			happy: 'happy',
+			highfive: 'highfive',
+			hug: 'hug',
+			kick: 'kick',
+			kiss: 'kiss',
+			laugh: 'laugh',
+			lick: 'lick',
+			nod: 'nod',
+			nope: 'nope',
+			pat: 'pat',
+			pinch: 'pinch',
+			poke: 'poke',
+			pout: 'pout',
+			punch: 'punch',
+			shoot: 'shoot',
+			shrug: 'shrug',
+			slap: 'slap',
+			sleep: 'sleep',
+			smile: 'smile',
+			smug: 'smug',
+			spank: 'spank',
+			stare: 'stare',
+			think: 'think',
+			thumbsup: 'thumbsup',
+			tickle: 'tickle',
+			wave: 'wave',
+			wink: 'wink',
+			yawn: 'yawn',
+			yeet: 'yeet',
+			boop: 'poke',
+			nom: 'eat',
+			tail: 'wag'
+		}
+	},
+	safebooru: {
+		supportsAliasTags: false,
+		canonicalToSource: {
+			feet: 'feet',
+			lay: 'lying',
+			tail: 'tail_wagging',
+			handhold: 'holding_hands',
+			hug: 'hug',
+			kiss: 'kiss',
+			cry: 'crying',
+			dance: 'dancing',
+			sleep: 'sleeping',
+			nom: 'eating',
+			sad: 'sad',
+			laugh: 'laughing',
+			angry: 'angry',
+			neko: 'cat_girl',
+			kitsune: 'fox_girl',
+			wave: 'waving',
+			pout: 'pout',
+			yawn: 'yawning',
+			pat: 'headpat',
+			poke: 'poking',
+			punch: 'punching',
+			kick: 'kicking'
+		}
+	},
+	klipy: {
+		// Needs KLIPY_API_KEY. Listed for SFW categories that have few other sources.
+		supportsAliasTags: false,
+		canonicalToSource: {
+			cringe: 'cringe',
+			feet: 'feet',
+			gag: 'gag',
+			comfy: 'comfy',
+			fluff: 'fluff',
+			lay: 'lay',
+			sad: 'sad',
+			nosebleed: 'nosebleed',
+			disgust: 'disgust',
+			kick: 'kick',
+			baka: 'baka'
+		}
+	},
+	giphy: {
 		supportsAliasTags: true,
 		canonicalToSource: {}
 	},
@@ -362,67 +398,61 @@ const SFW_PROVIDER_MAP = {
 	}
 };
 
+// Tag names shared by xbooru, TBIB and Gelbooru.
+const ANIMATED_BOORU_TAGS = {
+	lewd: 'sex',
+	hentai: 'hentai',
+	fuck: 'sex',
+	pussy: 'pussy',
+	blowjob: 'fellatio',
+	anal: 'anal',
+	cum: 'cum',
+	pussylick: 'cunnilingus',
+	solo: '1girl solo',
+	solomale: '1boy solo',
+	threesomefff: 'threesome yuri',
+	threesomeffm: 'ffm_threesome',
+	threesomemmf: 'mmf_threesome',
+	yaoi: 'yaoi',
+	yuri: 'yuri',
+	trap: 'trap',
+	neko: 'cat_girl',
+	waifu: '1girl',
+	kitsune: 'fox_girl',
+	thighs: 'thighs',
+	zettairyouiki: 'zettai_ryouiki',
+	underboob: 'underboob',
+	gag: 'gag'
+};
+
 const NSFW_PROVIDER_MAP = {
-	waifupics: {
+	// nekos.life and nekobot.xyz are not used for NSFW: they return no tags, so results cannot be age-checked.
+	nekosapi: {
 		supportsAliasTags: true,
-		supportedTags: ['waifu', 'neko', 'trap', 'blowjob'],
-		canonicalToSource: {
-			waifu: 'waifu',
-			neko: 'neko',
-			trap: 'trap',
-			blowjob: 'blowjob'
-		}
-	},
-	nekoslife: {
-		supportsAliasTags: true,
-		supportedTags: ['lewd', 'hentai'],
-		canonicalToSource: {
-			lewd: 'lewd',
-			hentai: 'hentai'
-		}
-	},
-	purrbot: {
-		supportsAliasTags: true,
-		supportedTags: ['anal', 'blowjob', 'cum', 'fuck', 'neko', 'pussylick', 'solo', 'solo_male', 'threesome_fff', 'threesome_ffm', 'threesome_mmf', 'yaoi', 'yuri'],
+		supportedTags: ['anal', 'pussy'],
 		canonicalToSource: {
 			anal: 'anal',
-			blowjob: 'blowjob',
-			cum: 'cum',
-			fuck: 'fuck',
-			neko: 'neko',
-			pussylick: 'pussylick',
-			solo: 'solo',
+			pussy: 'pussy'
+		}
+	},
+	e621: {
+		supportsAliasTags: true,
+		supportedTags: DONMAI_NSFW_TAGS,
+		canonicalToSource: {
+			solo: 'solo_female',
 			solomale: 'solo_male',
 			threesomefff: 'threesome_fff',
 			threesomeffm: 'threesome_ffm',
-			threesomemmf: 'threesome_mmf',
-			yaoi: 'yaoi',
-			yuri: 'yuri'
+			threesomemmf: 'threesome_mmf'
 		}
 	},
-	nekobot: {
-		supportsAliasTags: true,
-		supportedTags: ['neko', 'waifu', 'hentai', 'anal', 'cum', 'fuck', 'pussylick', 'solo', 'yaoi', 'yuri', 'blowjob', 'lewd', 'baka', 'holo', 'kitsune', 'thighs', 'gag', 'feet'],
-		canonicalToSource: {
-			neko: 'neko',
-			waifu: 'waifu',
-			hentai: 'hentai',
-			anal: 'anal',
-			cum: 'cum',
-			fuck: 'fuck',
-			pussylick: 'pussylick',
-			solo: 'solo',
-			yuri: 'yuri',
-			yaoi: 'yaoi',
-			blowjob: 'blowjob',
-			lewd: 'lewd',
-			baka: 'baka',
-			holo: 'holo',
-			kitsune: 'kitsune',
-			thighs: 'thighs',
-			gag: 'gag',
-			feet: 'feet'
-		}
+	xbooru: {
+		supportsAliasTags: false,
+		canonicalToSource: ANIMATED_BOORU_TAGS
+	},
+	tbib: {
+		supportsAliasTags: false,
+		canonicalToSource: ANIMATED_BOORU_TAGS
 	},
 	yandere: {
 		supportsAliasTags: true,
@@ -430,9 +460,33 @@ const NSFW_PROVIDER_MAP = {
 		canonicalToSource: {}
 	},
 	donmai: {
-		supportsAliasTags: true,
-		supportedTags: DONMAI_NSFW_TAGS,
-		canonicalToSource: {}
+		// Anonymous searches allow 2 tags. rating: and filetype: do not count towards that.
+		supportsAliasTags: false,
+		canonicalToSource: {
+			lewd: 'sex',
+			hentai: 'sex',
+			fuck: 'sex',
+			pussy: 'pussy',
+			blowjob: 'fellatio',
+			anal: 'anal',
+			cum: 'cum',
+			pussylick: 'cunnilingus',
+			solo: '1girl solo',
+			solomale: '1boy solo',
+			threesomefff: 'fff_threesome',
+			threesomeffm: 'ffm_threesome',
+			threesomemmf: 'mmf_threesome',
+			yaoi: 'yaoi',
+			yuri: 'yuri',
+			trap: 'trap',
+			neko: 'cat_girl',
+			waifu: '1girl',
+			kitsune: 'fox_girl',
+			thighs: 'thighs',
+			zettairyouiki: 'zettai_ryouiki',
+			underboob: 'underboob',
+			gag: 'gag'
+		}
 	},
 	konachan: {
 		supportsAliasTags: false,
@@ -463,7 +517,7 @@ const NSFW_PROVIDER_MAP = {
 		supportedTags: ['thighs', 'zettairyouiki', 'underboob', 'gag', 'hentai', 'blowjob', 'lewd', 'anal', 'cum', 'fuck', 'pussylick', 'solo', 'solomale', 'yaoi', 'yuri', 'trap', 'neko', 'waifu', 'threesomefff', 'threesomeffm', 'threesomemmf'],
 		canonicalToSource: {
 			thighs: 'thighs',
-			zettairyouiki: 'zettairyouiki',
+			zettairyouiki: 'zettai_ryouiki',
 			underboob: 'underboob',
 			gag: 'gag',
 			hentai: 'hentai',
@@ -471,8 +525,8 @@ const NSFW_PROVIDER_MAP = {
 			lewd: 'lewd',
 			anal: 'anal',
 			cum: 'cum',
-			fuck: 'fuck',
-			pussylick: 'pussylick',
+			fuck: 'sex',
+			pussylick: 'cunnilingus',
 			solo: 'solo',
 			solomale: 'solo_male',
 			yaoi: 'yaoi',
@@ -481,36 +535,14 @@ const NSFW_PROVIDER_MAP = {
 			neko: 'neko',
 			waifu: 'waifu',
 			threesomefff: 'threesome_fff',
-			threesomeffm: 'threesome_ffm',
-			threesomemmf: 'threesome_mmf'
+			threesomeffm: 'ffm_threesome',
+			threesomemmf: 'mmf_threesome'
 		}
 	},
 	gelbooru: {
+		// Needs GELBOORU_USER_ID and GELBOORU_API_KEY.
 		supportsAliasTags: false,
-		supportedTags: ['thighs', 'zettairyouiki', 'underboob', 'gag', 'hentai', 'blowjob', 'lewd', 'anal', 'cum', 'fuck', 'pussylick', 'solo', 'solomale', 'yaoi', 'yuri', 'trap', 'neko', 'waifu', 'threesomefff', 'threesomeffm', 'threesomemmf'],
-		canonicalToSource: {
-			thighs: 'thighs',
-			zettairyouiki: 'zettairyouiki',
-			underboob: 'underboob',
-			gag: 'gag',
-			hentai: 'hentai',
-			blowjob: 'blowjob',
-			lewd: 'lewd',
-			anal: 'anal',
-			cum: 'cum',
-			fuck: 'fuck',
-			pussylick: 'pussylick',
-			solo: 'solo',
-			solomale: 'solo_male',
-			yaoi: 'yaoi',
-			yuri: 'yuri',
-			trap: 'trap',
-			neko: 'neko',
-			waifu: 'waifu',
-			threesomefff: 'threesome_fff',
-			threesomeffm: 'threesome_ffm',
-			threesomemmf: 'threesome_mmf'
-		}
+		canonicalToSource: ANIMATED_BOORU_TAGS
 	}
 };
 function resolveCategory(category) {
@@ -563,25 +595,83 @@ function isImageHeavyTag(canonical) {
 	return ['thighs', 'zettairyouiki', 'underboob'].includes(canonical);
 }
 
-function isLikelyAnimeText(text) {
-	const normalized = normalizeCategory(text || '');
-	if (!normalized) return false;
-	const hints = ['anime', 'manga', 'waifu', 'neko', 'otaku', 'chibi', 'kawaii', 'cosplay'];
-	return hints.some(hint => normalized.includes(hint));
+function toTagList(tags) {
+	const values = Array.isArray(tags)
+		? tags
+		: typeof tags === 'string'
+			? tags.split(/\s+/)
+			: Object.values(tags || {}).flat();
+
+	return values
+		.filter(tag => typeof tag === 'string')
+		.map(tag => tag.trim().toLowerCase())
+		.filter(Boolean);
 }
 
-async function fetchJsonWithTimeout(resource, timeoutMs = 1800) {
+function isBlockedNsfwAgeTag(tag) {
+	if (BLOCKED_NSFW_AGE_TAGS.has(tag)) return true;
+	const words = tag.split(/[^a-z0-9]+/).filter(Boolean);
+	if (words.some(word => BLOCKED_NSFW_AGE_WORDS.has(word))) return true;
+	const joined = `_${words.join('_')}_`;
+	return BLOCKED_NSFW_AGE_PHRASES.some(phrase => joined.includes(`_${phrase}_`));
+}
+
+// Real people, 3D renders, furry art and western cartoons. Matches whole words inside a tag.
+const NON_ANIME_WORDS = new Set([
+	'cgi', 'sfm', 'mmd', 'koikatsu', 'koikatu', 'blender', 'render', 'rendered', 'daz', 'photo', 'photos', 'photograph',
+	'photography', 'photorealistic', 'realistic', 'real', 'irl', 'cosplay', 'cosplayer', 'pornstar', 'furry', 'furries',
+	'anthro', 'anthros', 'feral', 'scalie', 'yiff', 'western', 'cartoon', 'cartoons', 'disney', 'pixar', 'dreamworks',
+	'nickelodeon', 'marvel', 'simpsons', 'futurama', 'incredibles', 'mlp', 'pony', 'ponies', 'equine', 'brony',
+	'overwatch', 'fortnite', 'minecraft', 'roblox', 'mario', 'skullgirls',
+	// On these sites the following tags mostly mark photos and videos of real people.
+	'asian', 'nationality', 'jav', 'gravure', 'actress', 'amateur', 'webcam', 'selfie'
+]);
+const NON_ANIME_PHRASES = [
+	'source_filmmaker', 'live_action', 'family_guy', 'american_dad', 'south_park', 'rick_and_morty', 'my_little_pony',
+	'adventure_time', 'steven_universe', 'gravity_falls', 'ben_10', 'teen_titans', 'kim_possible', 'danny_phantom',
+	'scooby_doo', 'looney_tunes', 'dc_comics', 'star_wars', 'ninja_turtles', 'league_of_legends', 'five_nights_at_freddy'
+];
+// Tags that anime posts usually carry. General sites leave many western posts unlabelled, so one of these is required there.
+const ANIME_SIGNAL_TAG = /^(anime|anime_.*|hentai|manga|censored|mosaic_censoring|bar_censor|lowres|ahegao|doujin.*|japanese_text|.*_\(series\)|thighhighs|serafuku|school_uniform|zettai_ryouiki|cat_girl|cat_ears|fox_girl|fox_ears|animal_ears|nekomimi|kemonomimi|visual_novel|game_cg|erogos|commentary_request|copyright_request|artist_request|naruto.*|bleach|one_piece|pokemon.*|touhou|fate\/.*|vocaloid|genshin_impact|blue_archive|hololive|neon_genesis_evangelion|dragon_ball.*|sailor_moon|idolmaster|kantai_collection|azur_lane)$/;
+const ANIME_SIGNAL_SOURCE = /pixiv|nijie|2chan\.net|e-hentai|dlsite|getchu/i;
+
+function isNonAnimeTag(tag) {
+	const words = tag.split(/[^a-z0-9]+/).filter(Boolean);
+	if (words.some(word => NON_ANIME_WORDS.has(word) || word.startsWith('3d') || word.endsWith('3d'))) return true;
+	const joined = `_${words.join('_')}_`;
+	return NON_ANIME_PHRASES.some(phrase => joined.includes(`_${phrase}_`));
+}
+
+// requireSignal is for general sites, where a post without any anime tag is often not anime.
+function isAnimePost(tags, source, requireSignal) {
+	const list = toTagList(tags);
+	if (list.some(isNonAnimeTag)) return false;
+	return !requireSignal || list.some(tag => ANIME_SIGNAL_TAG.test(tag)) || ANIME_SIGNAL_SOURCE.test(String(source || ''));
+}
+
+// Every NSFW result must pass this. A post with no tags cannot be checked, so it is rejected.
+function passesNsfwAgeCheck(tags) {
+	const list = toTagList(tags);
+	return list.length > 0 && !list.some(isBlockedNsfwAgeTag);
+}
+
+async function fetchJsonWithTimeout(resource, timeoutMs = 1800, headers = {}) {
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), timeoutMs);
 	try {
 		const response = await fetch(resource, {
 			signal: controller.signal,
 			headers: {
-				'User-Agent': 'PhawseAPI/3.0'
+				'User-Agent': 'PhawseAPI/3.0',
+				...headers
 			}
 		});
 
-		if (!response.ok) return null;
+		if (!response.ok) {
+			// Host and status only: the address can contain an API key.
+			console.warn(`Source ${new URL(resource).hostname} answered ${response.status}`);
+			return null;
+		}
 		return await response.json();
 	} catch {
 		return null;
@@ -606,22 +696,6 @@ function toResult({ categoryInfo, sourceTag, sourceName, url, nsfw }) {
 	};
 }
 
-async function fromWaifuPics(sourceTag, categoryInfo, nsfw) {
-	const type = nsfw ? 'nsfw' : 'sfw';
-	const data = await fetchJsonWithTimeout(`https://api.waifu.pics/${type}/${sourceTag}`);
-	if (!data?.url) return null;
-	if (nsfw) {
-		if (!isLikelyImageOrGifUrl(data.url)) return null;
-	} else {
-		if (allowsImageForSfwCategory(categoryInfo, sourceTag)) {
-			if (!isLikelyImageOrGifUrl(data.url)) return null;
-		} else if (!isLikelyGifUrl(data.url)) {
-			return null;
-		}
-	}
-	return toResult({ categoryInfo, sourceTag, sourceName: 'waifu.pics', url: data.url, nsfw });
-}
-
 async function fromNekosBest(sourceTag, categoryInfo, nsfw) {
 	if (nsfw) return null;
 	const data = await fetchJsonWithTimeout(`https://nekos.best/api/v2/${sourceTag}`);
@@ -635,51 +709,23 @@ async function fromNekosBest(sourceTag, categoryInfo, nsfw) {
 	return toResult({ categoryInfo, sourceTag, sourceName: 'nekos.best', url, nsfw: false });
 }
 
-async function fromNekosApiWeb(sourceTag, categoryInfo, nsfw) {
-	if (nsfw) return null;
-	const data = await fetchJsonWithTimeout(`https://api.nekosapi.com/v4/images/random?rating=safe&tags=${encodeURIComponent(sourceTag)}`);
-	const item = data?.items?.[0] || data?.data?.[0] || data?.image || data;
-	const url = item?.url || item?.image_url || item?.src || data?.url;
-	if (!url || !String(url).toLowerCase().endsWith('.gif')) return null;
-
-	const tagText = Array.isArray(item?.tags)
-		? item.tags.map(tag => (typeof tag === 'string' ? tag : (tag?.name || tag?.tag || ''))).join(' ')
-		: String(sourceTag);
-
-	if (!categoryFamilyIncludes(categoryInfo, `${tagText} ${sourceTag}`) && categoryInfo.canonical !== sourceTag) {
-		return null;
-	}
-
-	return toResult({ categoryInfo, sourceTag, sourceName: 'nekosapi.com', url, nsfw: false });
-}
-
-async function fromAnimeApi(sourceTag, categoryInfo, nsfw) {
-	if (nsfw) return null;
-	const data = await fetchJsonWithTimeout(`https://api.anime-api.com/anime-gif/${encodeURIComponent(sourceTag)}`);
-	const url = data?.url || data?.gif || data?.image;
-	if (!url || !String(url).toLowerCase().endsWith('.gif')) return null;
-	return toResult({ categoryInfo, sourceTag, sourceName: 'anime-api.com', url, nsfw: false });
-}
-
 async function fromNekosLife(sourceTag, categoryInfo, nsfw) {
+	if (nsfw) return null;
 	const data = await fetchJsonWithTimeout(`https://nekos.life/api/v2/img/${encodeURIComponent(sourceTag)}`);
 	const url = data?.url;
 	if (!url) return null;
-	if (nsfw) {
+	if (allowsImageForSfwCategory(categoryInfo, sourceTag)) {
 		if (!isLikelyImageOrGifUrl(url)) return null;
-	} else {
-		if (allowsImageForSfwCategory(categoryInfo, sourceTag)) {
-			if (!isLikelyImageOrGifUrl(url)) return null;
-		} else if (!isLikelyGifUrl(url)) {
-			return null;
-		}
+	} else if (!isLikelyGifUrl(url)) {
+		return null;
 	}
 	return toResult({ categoryInfo, sourceTag, sourceName: 'nekos.life', url, nsfw });
 }
 
-async function fromKawaiiRed(sourceTag, categoryInfo, nsfw) {
+async function fromKawaiiRed(sourceTag, categoryInfo, nsfw, env) {
 	if (nsfw) return null;
-	const data = await fetchJsonWithTimeout(`https://kawaii.red/api/gif/${encodeURIComponent(sourceTag)}`);
+	const token = env?.KAWAII_API_TOKEN || 'anonymous';
+	const data = await fetchJsonWithTimeout(`https://kawaii.red/api/gif/${encodeURIComponent(sourceTag)}?token=${encodeURIComponent(token)}`);
 	const url = data?.response || data?.url;
 	if (!url || !String(url).toLowerCase().endsWith('.gif')) return null;
 	return toResult({ categoryInfo, sourceTag, sourceName: 'kawaii.red', url, nsfw: false });
@@ -693,50 +739,112 @@ async function fromOtakuGif(sourceTag, categoryInfo, nsfw) {
 	return toResult({ categoryInfo, sourceTag, sourceName: 'otakugifs.xyz', url, nsfw: false });
 }
 
-async function fromPurrbot(sourceTag, categoryInfo, nsfw) {
-	const mode = nsfw ? 'nsfw' : 'sfw';
-	const imageFirstTags = new Set(['holo', 'kitsune', 'senko', 'shiro']);
-	const mediaType = !nsfw && imageFirstTags.has(sourceTag) ? 'img' : 'gif';
-	let data = await fetchJsonWithTimeout(`https://purrbot.site/api/img/${mode}/${encodeURIComponent(sourceTag)}/${mediaType}`);
-
-	if (!data && !nsfw && mediaType === 'gif') {
-		data = await fetchJsonWithTimeout(`https://purrbot.site/api/img/${mode}/${encodeURIComponent(sourceTag)}/img`);
-	}
-
-	const url = data?.link || data?.url || data?.message;
-	if (!url) return null;
-
-	if (nsfw) {
-		if (!isLikelyImageOrGifUrl(url)) return null;
-	} else {
-		if (allowsImageForSfwCategory(categoryInfo, sourceTag)) {
-			if (!isLikelyImageOrGifUrl(url)) return null;
-		} else if (!isLikelyGifUrl(url)) {
-			return null;
-		}
-	}
-
-	return toResult({ categoryInfo, sourceTag, sourceName: 'purrbot.site', url, nsfw });
+async function fromPurrBot(sourceTag, categoryInfo, nsfw) {
+	if (nsfw) return null;
+	const type = ['holo', 'senko', 'shiro', 'kitsune'].includes(sourceTag) ? 'img' : 'gif';
+	const data = await fetchJsonWithTimeout(`https://api.purrbot.site/v2/img/sfw/${encodeURIComponent(sourceTag)}/${type}`);
+	const url = data?.link;
+	if (data?.error || !(type === 'img' ? isLikelyImageOrGifUrl(url) : isLikelyGifUrl(url))) return null;
+	return toResult({ categoryInfo, sourceTag, sourceName: 'purrbot.site', url, nsfw: false });
 }
 
-async function fromTenorAnime(sourceTag, categoryInfo, nsfw, env) {
+async function fromGifukai(sourceTag, categoryInfo, nsfw) {
 	if (nsfw) return null;
-	const key = env.TENOR_API_KEY || 'LIVDSRZULELA';
-	const query = encodeURIComponent(`anime ${sourceTag} reaction`);
-	const data = await fetchJsonWithTimeout(`https://tenor.googleapis.com/v2/search?q=${query}&key=${key}&limit=50&media_filter=gif`);
-	const items = shuffleArray(Array.isArray(data?.results) ? data.results : []);
+	const data = await fetchJsonWithTimeout(`https://api.gifukai.com/v1/${encodeURIComponent(sourceTag)}`);
+	const url = data?.url;
+	if (!isLikelyGifUrl(url)) return null;
+	return toResult({ categoryInfo, sourceTag, sourceName: 'gifukai.com', url, nsfw: false });
+}
 
-	for (const item of items) {
-		const url = item?.media_formats?.gif?.url || item?.media?.[0]?.gif?.url;
-		const text = `${item?.title || ''} ${item?.content_description || ''} ${item?.itemurl || ''}`;
-		if (!url || !String(url).toLowerCase().includes('http')) continue;
-		if (!isLikelyGifUrl(url)) continue;
-		if (!isLikelyAnimeText(text)) continue;
-		if (!categoryFamilyIncludes(categoryInfo, `${text} ${sourceTag}`)) continue;
-		return toResult({ categoryInfo, sourceTag, sourceName: 'tenor', url, nsfw: false });
+// A few suggestive posts are rated "general" by mistake.
+const SUGGESTIVE_WORDS = new Set([
+	'nude', 'naked', 'nipples', 'topless', 'bottomless', 'panties', 'pantyshot', 'underwear', 'lingerie', 'bra', 'bikini',
+	'upskirt', 'groping', 'cleavage', 'bondage', 'sex', 'sexually', 'ass', 'fetish'
+]);
+
+function isSuggestiveTag(tag) {
+	return tag.split(/[^a-z0-9]+/).some(word => SUGGESTIVE_WORDS.has(word));
+}
+
+async function fromSafebooru(sourceTag, categoryInfo, nsfw) {
+	if (nsfw) return null;
+	const params = new URLSearchParams({
+		page: 'dapi',
+		s: 'post',
+		q: 'index',
+		// "general" is the strictest rating: it leaves out sensitive and questionable posts.
+		tags: `${sourceTag} animated_gif rating:general sort:random`,
+		json: '1',
+		limit: '100'
+	});
+	const data = await fetchJsonWithTimeout(`https://safebooru.org/index.php?${params}`, 3000);
+	const results = [];
+
+	for (const post of Array.isArray(data) ? data : []) {
+		if (post?.rating !== 'general' || !passesNsfwAgeCheck(post?.tags)) continue;
+		if (toTagList(post.tags).some(isSuggestiveTag)) continue;
+		if (!isAnimePost(post.tags, post.source, false) || !isLikelyGifUrl(post?.file_url)) continue;
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'safebooru.org', url: post.file_url, nsfw: false }));
 	}
 
-	return null;
+	return results;
+}
+
+async function fromKlipy(sourceTag, categoryInfo, nsfw, env) {
+	if (nsfw) return null;
+	const key = env?.KLIPY_API_KEY;
+	if (!key) return null;
+
+	const params = new URLSearchParams({
+		q: `anime ${sourceTag}`,
+		per_page: '50',
+		content_filter: 'high',
+		format_filter: 'gif',
+		customer_id: 'phawse-api'
+	});
+	const data = await fetchJsonWithTimeout(`https://api.klipy.com/api/v1/${encodeURIComponent(key)}/gifs/search?${params}`, 3000);
+	const items = Array.isArray(data?.data?.data) ? data.data.data : [];
+	const results = [];
+
+	for (const item of items) {
+		// KLIPY is a general GIF site: keep only results labelled as anime and as this category.
+		const words = [item?.title, item?.slug, ...(Array.isArray(item?.tags) ? item.tags : [])]
+			.join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+		if (!words.some(word => ['anime', 'manga'].includes(word)) || words.some(isNonAnimeTag)) continue;
+		if (!words.some(word => categoryInfo.aliases.includes(word))) continue;
+		const url = item?.file?.md?.gif?.url || item?.file?.hd?.gif?.url;
+		if (!isLikelyGifUrl(url)) continue;
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'klipy.com', url, nsfw: false }));
+	}
+
+	return results;
+}
+
+async function fromGiphy(sourceTag, categoryInfo, nsfw, env) {
+	if (nsfw) return null;
+	const key = env?.GIPHY_API_KEY;
+	if (!key) return null;
+
+	const params = new URLSearchParams({
+		api_key: key,
+		q: `anime ${sourceTag} reaction`,
+		rating: 'g',
+		limit: '50'
+	});
+	const data = await fetchJsonWithTimeout(`https://api.giphy.com/v1/gifs/search?${params}`);
+	const items = shuffleArray(Array.isArray(data?.data) ? data.data : []);
+
+	const results = [];
+	for (const item of items) {
+		const url = item?.images?.original?.url;
+		const tags = Array.isArray(item?.tags) ? item.tags.join(' ') : '';
+		const text = `${item?.title || ''} ${item?.alt_text || ''} ${item?.slug || ''} ${tags}`;
+		if (!url || !isLikelyGifUrl(url)) continue;
+		if (!categoryFamilyIncludes(categoryInfo, `${text} ${sourceTag}`)) continue;
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'giphy', url, nsfw: false }));
+	}
+
+	return results;
 }
 
 function uniqueTags(values) {
@@ -797,28 +905,34 @@ function buildProviderPlan(categoryInfo, nsfw) {
 
 async function runProvider(provider, sourceTag, categoryInfo, nsfw, env) {
 	switch (provider) {
-	case 'waifupics':
-		return fromWaifuPics(sourceTag, categoryInfo, nsfw);
 	case 'nekosbest':
 		return fromNekosBest(sourceTag, categoryInfo, nsfw);
-	case 'nekosapiweb':
-		return fromNekosApiWeb(sourceTag, categoryInfo, nsfw);
-	case 'animeapi':
-		return fromAnimeApi(sourceTag, categoryInfo, nsfw);
 	case 'nekoslife':
 		return fromNekosLife(sourceTag, categoryInfo, nsfw);
 	case 'kawaiired':
-		return fromKawaiiRed(sourceTag, categoryInfo, nsfw);
+		return fromKawaiiRed(sourceTag, categoryInfo, nsfw, env);
 	case 'otakugif':
 		return fromOtakuGif(sourceTag, categoryInfo, nsfw);
 	case 'purrbot':
-		return fromPurrbot(sourceTag, categoryInfo, nsfw);
-	case 'tenor':
-		return fromTenorAnime(sourceTag, categoryInfo, nsfw, env);
+		return fromPurrBot(sourceTag, categoryInfo, nsfw);
+	case 'gifukai':
+		return fromGifukai(sourceTag, categoryInfo, nsfw);
+	case 'safebooru':
+		return fromSafebooru(sourceTag, categoryInfo, nsfw);
+	case 'klipy':
+		return fromKlipy(sourceTag, categoryInfo, nsfw, env);
+	case 'giphy':
+		return fromGiphy(sourceTag, categoryInfo, nsfw, env);
 	case 'donmai':
 		return fromDonmai(sourceTag, categoryInfo, nsfw);
-	case 'nekobot':
-		return fromNekobot(sourceTag, categoryInfo, nsfw, env);
+	case 'e621':
+		return fromE621(sourceTag, categoryInfo, nsfw, env);
+	case 'xbooru':
+		return fromAnimatedBooru('xbooru.com', sourceTag, categoryInfo, nsfw);
+	case 'tbib':
+		return fromAnimatedBooru('tbib.org', sourceTag, categoryInfo, nsfw);
+	case 'nekosapi':
+		return fromNekosApi(sourceTag, categoryInfo, nsfw);
 	case 'yandere':
 		return fromYandere(sourceTag, categoryInfo, nsfw, env);
 	case 'konachan':
@@ -826,7 +940,7 @@ async function runProvider(provider, sourceTag, categoryInfo, nsfw, env) {
 	case 'rule34':
 		return fromRule34(sourceTag, categoryInfo, nsfw, env);
 	case 'gelbooru':
-		return fromGelbooru(sourceTag, categoryInfo, nsfw);
+		return fromGelbooru(sourceTag, categoryInfo, nsfw, env);
 	default:
 		return null;
 	}
@@ -838,22 +952,31 @@ async function fromDonmai(sourceTag, categoryInfo, nsfw) {
 
 	let queryTags = rawTag;
 	if (nsfw) {
-		queryTags += ' -rating:safe filetype:gif';
+		// Excluding the blocked tags here would exceed the tag limit, so they are filtered out of the results below.
+		queryTags += ' rating:explicit';
+		if (!isImageHeavyTag(categoryInfo.canonical)) {
+			// Popular tags can time out on Danbooru. Adding "animated" uses the second tag slot and is much faster.
+			if (!rawTag.includes(' ')) queryTags += ' animated';
+			queryTags += ' filetype:gif';
+		}
 	} else {
 		queryTags += ' rating:safe';
 	}
 
-	const endpoint = `https://danbooru.donmai.us/posts.json?tags=${encodeURIComponent(queryTags)}&limit=20`;
-	const data = await fetchJsonWithTimeout(endpoint, 3000);
+	const endpoint = `https://danbooru.donmai.us/posts.json?tags=${encodeURIComponent(queryTags)}&limit=100`;
+	const data = await fetchJsonWithTimeout(endpoint, 5000);
 	const posts = Array.isArray(data) ? data : [];
 	if (!posts.length) return null;
 
 	const candidates = shuffleArray(posts);
+	const results = [];
 	for (const post of candidates) {
 		const fileUrl = post?.file_url || post?.large_file_url || post?.preview_file_url || post?.source || null;
 		if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('http')) continue;
 
 		if (nsfw) {
+			if (post?.rating !== 'e' || !passesNsfwAgeCheck(post?.tag_string)) continue;
+			if (!isAnimePost(post.tag_string, post.source, false)) continue;
 			// For image-heavy tags, allow static images too
 			if (isImageHeavyTag(categoryInfo.canonical)) {
 				if (!isLikelyImageOrGifUrl(fileUrl)) continue;
@@ -868,19 +991,106 @@ async function fromDonmai(sourceTag, categoryInfo, nsfw) {
 			}
 		}
 
-		return toResult({ categoryInfo, sourceTag, sourceName: 'donmai', url: fileUrl, nsfw });
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'donmai', url: fileUrl, nsfw }));
 	}
 
-	return null;
+	return results;
 }
 
-async function fromNekobot(sourceTag, categoryInfo, nsfw, env) {
-	if (!nsfw) return null; // Primarily NSFW API
-	const endpoint = `https://nekobot.xyz/api/image?type=${encodeURIComponent(sourceTag)}`;
-	const data = await fetchJsonWithTimeout(endpoint, 3000);
-	const url = data?.message;
-	if (!url || typeof url !== 'string' || !isLikelyImageOrGifUrl(url)) return null;
-	return toResult({ categoryInfo, sourceTag, sourceName: 'nekobot.xyz', url, nsfw: true });
+async function fromE621(sourceTag, categoryInfo, nsfw, env) {
+	if (!nsfw) return null;
+	const username = String(env?.E621_USERNAME || '').trim();
+	if (!username || Date.now() - lastE621RequestAt < 1000) return null;
+	lastE621RequestAt = Date.now();
+
+	const blockedTags = [...BLOCKED_NSFW_AGE_TAGS].map(tag => `-${tag}`);
+	const params = new URLSearchParams({
+		tags: [sourceTag, 'rating:explicit', 'filetype:gif', ...blockedTags].join(' '),
+		limit: '20'
+	});
+	const data = await fetchJsonWithTimeout(
+		`https://e621.net/posts.json?${params}`,
+		3000,
+		{ 'User-Agent': `PhawseAPI/3.0 (by ${username})` }
+	);
+	const posts = Array.isArray(data) ? data : [];
+
+	const results = [];
+	for (const post of shuffleArray(posts)) {
+		if (post?.rating !== 'e' || !passesNsfwAgeCheck(post?.tags)) continue;
+		const file = post?.files?.meta || post?.file || {};
+		const extension = file.ext || post?.file_ext;
+		const md5 = file.md5 || post?.md5;
+		if (extension !== 'gif') continue;
+
+		let fileUrl = post?.files?.original?.url || post?.file?.url || post?.file_url;
+		if (!fileUrl && /^[a-f0-9]{32}$/i.test(md5 || '')) {
+			fileUrl = `https://static1.e621.net/data/${md5.slice(0, 2)}/${md5.slice(2, 4)}/${md5}.${extension}`;
+		}
+		if (!isLikelyGifUrl(fileUrl)) continue;
+
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'e621.net', url: fileUrl, nsfw: true }));
+	}
+
+	return results;
+}
+
+async function fromAnimatedBooru(host, sourceTag, categoryInfo, nsfw) {
+	if (!nsfw) return null;
+	// Without animated_gif, only a few of the newest 100 posts are GIFs, so the same ones repeat.
+	const gifTag = isImageHeavyTag(categoryInfo.canonical) ? [] : ['animated_gif'];
+	const queryTags = [sourceTag, ...gifTag, 'rating:explicit', 'sort:random', ...[...BLOCKED_NSFW_AGE_TAGS].map(tag => `-${tag}`)].join(' ');
+	const params = new URLSearchParams({
+		page: 'dapi',
+		s: 'post',
+		q: 'index',
+		tags: queryTags,
+		json: '1',
+		limit: '100'
+	});
+	const data = await fetchJsonWithTimeout(`https://${host}/index.php?${params}`, 3000);
+	const posts = Array.isArray(data) ? data : [];
+
+	const results = [];
+	for (const post of shuffleArray(posts)) {
+		if (post?.rating !== 'explicit' || !passesNsfwAgeCheck(post?.tags)) continue;
+		if (!isAnimePost(post.tags, post.source, true)) continue;
+		const fileUrl = post?.file_url || post?.sample_url || null;
+		if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('http')) continue;
+		if (isImageHeavyTag(categoryInfo.canonical)) {
+			if (!isLikelyImageOrGifUrl(fileUrl)) continue;
+		} else if (!isLikelyGifUrl(fileUrl)) {
+			continue;
+		}
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: host, url: fileUrl, nsfw: true }));
+	}
+
+	return results;
+}
+
+async function fromNekosApi(sourceTag, categoryInfo, nsfw) {
+	if (!nsfw) return null;
+
+	const params = new URLSearchParams({
+		limit: '20',
+		tags: sourceTag,
+		rating: 'explicit',
+		without_tags: [...BLOCKED_NSFW_AGE_TAGS].join(',')
+	});
+	const data = await fetchJsonWithTimeout(`https://api.nekosapi.com/v4/images/random?${params}`, 3000);
+	const items = Array.isArray(data) ? data : [];
+
+	const results = [];
+	for (const item of shuffleArray(items)) {
+		const tags = Array.isArray(item?.tags) ? item.tags : [];
+		if (item?.rating !== 'explicit' || !passesNsfwAgeCheck(tags)) continue;
+		if (!tags.some(tag => normalizeCategory(tag) === normalizeCategory(sourceTag))) continue;
+		if (!isLikelyImageOrGifUrl(item?.url)) continue;
+
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'nekosapi.com', url: item.url, nsfw: true }));
+	}
+
+	return results;
 }
 
 async function fromYandere(sourceTag, categoryInfo, nsfw, env) {
@@ -894,13 +1104,15 @@ async function fromYandere(sourceTag, categoryInfo, nsfw, env) {
 		queryTags += ' rating:safe';
 	}
 
-	const endpoint = `https://yande.re/post.json?tags=${encodeURIComponent(queryTags)}&limit=20`;
+	const endpoint = `https://yande.re/post.json?tags=${encodeURIComponent(queryTags)}&limit=100`;
 	const data = await fetchJsonWithTimeout(endpoint, 3000);
 	const posts = Array.isArray(data) ? data : [];
 	if (!posts.length) return null;
 
 	const candidates = shuffleArray(posts);
+	const results = [];
 	for (const post of candidates) {
+		if (nsfw && !passesNsfwAgeCheck(post?.tags)) continue;
 		const fileUrl = post?.file_url || post?.jpeg_url || post?.sample_url || null;
 		if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('http')) continue;
 
@@ -914,10 +1126,10 @@ async function fromYandere(sourceTag, categoryInfo, nsfw, env) {
 			}
 		}
 
-		return toResult({ categoryInfo, sourceTag, sourceName: 'yande.re', url: fileUrl, nsfw });
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'yande.re', url: fileUrl, nsfw }));
 	}
 
-	return null;
+	return results;
 }
 
 async function fromKonachan(sourceTag, categoryInfo, nsfw) {
@@ -931,13 +1143,15 @@ async function fromKonachan(sourceTag, categoryInfo, nsfw) {
 		queryTags += ' rating:safe';
 	}
 
-	const endpoint = `https://konachan.com/post.json?tags=${encodeURIComponent(queryTags)}&limit=20`;
+	const endpoint = `https://konachan.com/post.json?tags=${encodeURIComponent(queryTags)}&limit=100`;
 	const data = await fetchJsonWithTimeout(endpoint, 3000);
 	const posts = Array.isArray(data) ? data : [];
 	if (!posts.length) return null;
 
 	const candidates = shuffleArray(posts);
+	const results = [];
 	for (const post of candidates) {
+		if (nsfw && !passesNsfwAgeCheck(post?.tags)) continue;
 		const fileUrl = post?.file_url || post?.jpeg_url || post?.sample_url || null;
 		if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('http')) continue;
 
@@ -951,10 +1165,10 @@ async function fromKonachan(sourceTag, categoryInfo, nsfw) {
 			}
 		}
 
-		return toResult({ categoryInfo, sourceTag, sourceName: 'konachan.com', url: fileUrl, nsfw });
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'konachan.com', url: fileUrl, nsfw }));
 	}
 
-	return null;
+	return results;
 }
 
 async function fromRule34(sourceTag, categoryInfo, nsfw, env) {
@@ -968,8 +1182,8 @@ async function fromRule34(sourceTag, categoryInfo, nsfw, env) {
 	// If no credentials, skip this provider
 	if (!userId || !apiKey) return null;
 
-	const queryTags = rawTag;
-	let endpoint = `https://api.rule34.xxx/index.php?page=dapi&s=post&q=index&tags=${encodeURIComponent(queryTags)}&json=1&limit=20`;
+	const queryTags = `${rawTag} sort:random`;
+	let endpoint = `https://api.rule34.xxx/index.php?page=dapi&s=post&q=index&tags=${encodeURIComponent(queryTags)}&json=1&limit=100`;
 	// Add authentication parameters
 	endpoint += `&user_id=${encodeURIComponent(userId)}&api_key=${encodeURIComponent(apiKey)}`;
 	
@@ -978,7 +1192,10 @@ async function fromRule34(sourceTag, categoryInfo, nsfw, env) {
 	if (!posts.length) return null;
 
 	const candidates = shuffleArray(posts);
+	const results = [];
 	for (const post of candidates) {
+		if (!passesNsfwAgeCheck(post?.tags)) continue;
+		if (!isAnimePost(post.tags, post.source, true)) continue;
 		const fileUrl = post?.file_url || post?.sample?.url || post?.preview?.url || null;
 		if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('http')) continue;
 
@@ -988,24 +1205,41 @@ async function fromRule34(sourceTag, categoryInfo, nsfw, env) {
 			if (!isLikelyGifUrl(fileUrl)) continue;
 		}
 
-		return toResult({ categoryInfo, sourceTag, sourceName: 'rule34.xxx', url: fileUrl, nsfw: true });
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'rule34.xxx', url: fileUrl, nsfw: true }));
 	}
 
-	return null;
+	return results;
 }
 
-async function fromGelbooru(sourceTag, categoryInfo, nsfw) {
+async function fromGelbooru(sourceTag, categoryInfo, nsfw, env) {
 	const rawTag = String(sourceTag || '').trim();
 	if (!rawTag) return null;
+	const userId = env?.GELBOORU_USER_ID;
+	const apiKey = env?.GELBOORU_API_KEY;
+	if (!userId || !apiKey) return null;
 
-	const queryTags = rawTag;
-	const endpoint = `https://gelbooru.com/index.php?page=dapi&s=post&q=index&tags=${encodeURIComponent(queryTags)}&json=1&limit=20`;
+	const gifTag = isImageHeavyTag(categoryInfo.canonical) ? [] : ['animated_gif'];
+	const queryTags = [rawTag, ...gifTag, 'rating:explicit', 'sort:random'].join(' ');
+	const params = new URLSearchParams({
+		page: 'dapi',
+		s: 'post',
+		q: 'index',
+		tags: queryTags,
+		json: '1',
+		limit: '100',
+		user_id: userId,
+		api_key: apiKey
+	});
+	const endpoint = `https://gelbooru.com/index.php?${params}`;
 	const data = await fetchJsonWithTimeout(endpoint, 3000);
-	const posts = Array.isArray(data) ? data : [];
+	const posts = Array.isArray(data) ? data : Array.isArray(data?.post) ? data.post : [];
 	if (!posts.length) return null;
 
 	const candidates = shuffleArray(posts);
+	const results = [];
 	for (const post of candidates) {
+		if (post?.rating !== 'explicit' || !passesNsfwAgeCheck(post?.tags)) continue;
+		if (!isAnimePost(post.tags, post.source, false)) continue;
 		const fileUrl = post?.file_url || post?.sample?.url || post?.preview?.url || null;
 		if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('http')) continue;
 
@@ -1015,20 +1249,138 @@ async function fromGelbooru(sourceTag, categoryInfo, nsfw) {
 			if (!isLikelyGifUrl(fileUrl)) continue;
 		}
 
-		return toResult({ categoryInfo, sourceTag, sourceName: 'gelbooru.com', url: fileUrl, nsfw: true });
+		results.push(toResult({ categoryInfo, sourceTag, sourceName: 'gelbooru.com', url: fileUrl, nsfw: true }));
 	}
 
+	return results;
+}
+
+// Results that already passed every check are kept for a while, so most requests need no upstream call.
+// Change POOL_VERSION whenever the filters change, so that results checked by older rules are dropped.
+const POOL_VERSION = 'v2';
+const POOL_TTL_MS = 30 * 60 * 1000;
+const POOL_MAX = 60;
+const POOL_LOW = 15;
+const POOL_MAX_PER_PROVIDER = 15;
+const PARALLEL_PROVIDERS = 3;
+const pools = new Map();
+const SFW_REFILL_CALLS = 6;
+const SFW_MAX_PER_CALL = 3;
+const REFILL_LOCK_MS = 20 * 1000;
+const refillStarted = new Map();
+
+function poolCacheRequest(key) {
+	return new Request(`https://api.phawse.lol/__pool/${POOL_VERSION}/${key}`);
+}
+
+async function queryProvider(item, categoryInfo, nsfw, env) {
+	try {
+		const found = await runProvider(item.provider, item.sourceTag, categoryInfo, nsfw, env);
+		return (Array.isArray(found) ? found : [found]).filter(Boolean);
+	} catch {
+		return [];
+	}
+}
+
+function addToPool(key, results) {
+	const pool = pools.get(key) || { items: [], expires: 0 };
+	if (pool.expires <= Date.now()) {
+		pool.items = [];
+		pool.expires = Date.now() + POOL_TTL_MS;
+	}
+	const known = new Set(pool.items.map(item => item.original_url));
+	const fresh = results.filter(item => !known.has(item.original_url));
+	pool.items = shuffleArray([...pool.items, ...fresh]).slice(0, POOL_MAX);
+	pools.set(key, pool);
+	return pool;
+}
+
+async function loadPool(key) {
+	const pool = pools.get(key);
+	// An empty pool must not reload the shared copy: it would hand out the same results again.
+	if (pool && pool.expires > Date.now()) return pool;
+
+	try {
+		const cached = await caches.default.match(poolCacheRequest(key));
+		if (cached) return addToPool(key, await cached.json());
+	} catch {
+		// No shared cache here (for example in local development).
+	}
 	return null;
 }
 
-async function resolveGif(categoryInfo, nsfw, env) {
-	const plan = shuffleArray(buildProviderPlan(categoryInfo, nsfw));
-	for (const item of plan) {
-		const result = await runProvider(item.provider, item.sourceTag, categoryInfo, nsfw, env);
-		if (result) return result;
+async function storeResults(key, lists) {
+	// Most SFW sources give one GIF per call, so a source that returns a whole page must not crowd them out.
+	const limit = key.startsWith('sfw/') && lists.length > 1 ? SFW_MAX_PER_CALL : POOL_MAX_PER_PROVIDER;
+	const results = lists.flatMap(list => shuffleArray(list).slice(0, limit));
+	if (!results.length) return;
+
+	const pool = addToPool(key, results);
+	try {
+		await caches.default.put(poolCacheRequest(key), new Response(JSON.stringify(pool.items), {
+			headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${POOL_TTL_MS / 1000}` }
+		}));
+	} catch {
+		// The copy in memory still works without the shared cache.
+	}
+}
+
+async function refillPool(key, categoryInfo, nsfw, env) {
+	// Time-based, so a refill that the platform stops halfway cannot block later ones.
+	if (Date.now() - (refillStarted.get(key) || 0) < REFILL_LOCK_MS) return;
+	refillStarted.set(key, Date.now());
+	const all = shuffleArray(buildProviderPlan(categoryInfo, nsfw));
+	// Most SFW sources return one random GIF per call, so ask several times. NSFW sources return a full page.
+	const plan = nsfw
+		? all.slice(0, PARALLEL_PROVIDERS)
+		: Array.from({ length: SFW_REFILL_CALLS }, (_, index) => all[index % all.length])
+			.filter((item, index) => index < all.length || !['safebooru', 'klipy', 'giphy', 'konachan'].includes(item.provider));
+	await storeResults(key, await Promise.all(plan.map(item => queryProvider(item, categoryInfo, nsfw, env))));
+	refillStarted.delete(key);
+}
+
+// Asks a few providers at once and returns the first usable answer. The rest goes into the pool.
+async function firstLiveResult(key, categoryInfo, nsfw, env, ctx) {
+	const shuffled = shuffleArray(buildProviderPlan(categoryInfo, nsfw));
+	// These have GIFs for almost every NSFW category, so asking them first avoids waiting on empty answers.
+	const reliable = item => ['xbooru', 'tbib', 'rule34'].includes(item.provider);
+	const plan = [...shuffled.filter(reliable), ...shuffled.filter(item => !reliable(item))];
+	for (let start = 0; start < plan.length; start += PARALLEL_PROVIDERS) {
+		const batch = plan.slice(start, start + PARALLEL_PROVIDERS).map(item => queryProvider(item, categoryInfo, nsfw, env));
+		let winner;
+		try {
+			winner = await Promise.any(batch.map(async pending => {
+				const found = await pending;
+				if (!found.length) throw new Error('No result');
+				return shuffleArray(found)[0];
+			}));
+		} catch {
+			continue;
+		}
+
+		const store = Promise.all(batch).then(lists => storeResults(key, lists.map(list => list.filter(item => item !== winner))));
+		if (ctx?.waitUntil) {
+			ctx.waitUntil(store);
+			if (!nsfw) ctx.waitUntil(refillPool(key, categoryInfo, nsfw, env));
+		}
+		return winner;
+	}
+	return null;
+}
+
+async function resolveGif(categoryInfo, nsfw, env, ctx) {
+	if (!buildProviderPlan(categoryInfo, nsfw).length) return null;
+
+	const key = `${nsfw ? 'nsfw' : 'sfw'}/${categoryInfo.canonical}`;
+	const pool = await loadPool(key);
+	// Each pooled result is used once, so the same GIF does not come back until the pool is refilled.
+	const pooled = pool?.items.pop();
+	if (pooled && pool.items.length < POOL_LOW && ctx?.waitUntil) {
+		ctx.waitUntil(refillPool(key, categoryInfo, nsfw, env));
 	}
 
-	return null;
+	const result = pooled || await firstLiveResult(key, categoryInfo, nsfw, env, ctx);
+	return result && { ...result, category: categoryInfo.requested };
 }
 
 async function handleProxy(encodedUrl) {
@@ -1049,9 +1401,9 @@ async function handleProxy(encodedUrl) {
 		}
 
 		const contentType = response.headers.get('content-type') || 'image/gif';
-		const bytes = await response.arrayBuffer();
 
-		return new Response(bytes, {
+		// Pass the file through as it arrives instead of waiting for all of it.
+		return new Response(response.body, {
 			headers: {
 				...CORS_HEADERS,
 				'Content-Type': contentType,
@@ -1066,13 +1418,13 @@ async function handleProxy(encodedUrl) {
 	}
 }
 
-async function handleGifRequest(rawCategory, nsfw, env) {
+async function handleGifRequest(rawCategory, nsfw, env, ctx) {
 	const categoryInfo = resolveCategory(rawCategory);
 	if (!categoryInfo) {
 		return jsonResponse({ error: 'Invalid category' }, 400);
 	}
 
-	const result = await resolveGif(categoryInfo, nsfw, env);
+	const result = await resolveGif(categoryInfo, nsfw, env, ctx);
 	if (!result) {
 		return jsonResponse({
 			error: 'No gif found for this exact category family',
@@ -1085,7 +1437,7 @@ async function handleGifRequest(rawCategory, nsfw, env) {
 	return jsonResponse(result);
 }
 
-async function handleSearch(url, env) {
+async function handleSearch(url, env, ctx) {
 	const query = url.searchParams.get('q') || '';
 	const nsfw = url.searchParams.get('nsfw') === 'true';
 	const categoryInfo = resolveCategory(query);
@@ -1094,7 +1446,7 @@ async function handleSearch(url, env) {
 		return jsonResponse({ error: 'Missing query parameter q' }, 400);
 	}
 
-	const result = await resolveGif(categoryInfo, nsfw, env);
+	const result = await resolveGif(categoryInfo, nsfw, env, ctx);
 	const results = result ? [result] : [];
 
 	return jsonResponse({
@@ -1177,7 +1529,7 @@ function handleResolve(url) {
 	});
 }
 
-async function handleBatch(url, env) {
+async function handleBatch(url, env, ctx) {
 	const raw = url.searchParams.get('categories') || '';
 	const nsfw = url.searchParams.get('nsfw') === 'true';
 	const categories = raw.split(',').map(value => value.trim()).filter(Boolean).slice(0, 10);
@@ -1186,16 +1538,16 @@ async function handleBatch(url, env) {
 		return jsonResponse({ error: 'Missing categories query param' }, 400);
 	}
 
-	const results = [];
-	for (const category of categories) {
+	// Background refills for many categories at once could exceed the Workers limit on calls per request.
+	const refillCtx = categories.length <= 3 ? ctx : undefined;
+	const results = await Promise.all(categories.map(async category => {
 		const info = resolveCategory(category);
-		const result = info ? await resolveGif(info, nsfw, env) : null;
-		results.push({
+		return {
 			category,
 			canonical_category: info?.canonical || null,
-			result
-		});
-	}
+			result: info ? await resolveGif(info, nsfw, env, refillCtx) : null
+		};
+	}));
 
 	return jsonResponse({
 		count: results.length,
@@ -1205,7 +1557,7 @@ async function handleBatch(url, env) {
 }
 
 export default {
-	async fetch(request, env) {
+	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
 
 		if (request.method === 'OPTIONS') {
@@ -1223,14 +1575,14 @@ export default {
 		}
 
 		if ((route === 'gif' && pathParts[1]) || (route === 'sfw' && pathParts[1] && pathParts[1] !== 'search' && pathParts[1] !== 'batch')) {
-			return handleGifRequest(pathParts[1], false, env);
+			return handleGifRequest(pathParts[1], false, env, ctx);
 		}
 
 		if (route === 'nsfw' && pathParts[1]) {
 			if (pathParts[1] === 'search' || pathParts[1] === 'batch') {
 				// handled by scoped command routing below
 			} else {
-			return handleGifRequest(pathParts[1], true, env);
+			return handleGifRequest(pathParts[1], true, env, ctx);
 			}
 		}
 
@@ -1238,14 +1590,14 @@ export default {
 			if (scopeRoute) {
 				url.searchParams.set('nsfw', scopedNsfw ? 'true' : 'false');
 			}
-			return handleSearch(url, env);
+			return handleSearch(url, env, ctx);
 		}
 
 		if ((scopeRoute && scopedCommand === 'batch') || route === 'batch') {
 			if (scopeRoute) {
 				url.searchParams.set('nsfw', scopedNsfw ? 'true' : 'false');
 			}
-			return handleBatch(url, env);
+			return handleBatch(url, env, ctx);
 		}
 
 		if (route === 'resolve') {
