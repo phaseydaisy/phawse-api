@@ -2,646 +2,453 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Phawse API Studio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Phawse API: random anime GIFs by category</title>
+  <meta name="description" content="A free JSON API that returns a random anime GIF for a category such as hug, pat or dance." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23ffa67a'%3E%3Cellipse cx='16' cy='21' rx='7.5' ry='6'/%3E%3Ccircle cx='6.5' cy='13.5' r='3'/%3E%3Ccircle cx='12.5' cy='8' r='3.2'/%3E%3Ccircle cx='19.5' cy='8' r='3.2'/%3E%3Ccircle cx='25.5' cy='13.5' r='3'/%3E%3C/g%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg: #0e0f11;
-      --bg-soft: #141518;
-      --panel: #1a1b1f;
-      --panel-2: #202228;
-      --line: #2a2d33;
-      --text: #f2f3f5;
-      --muted: #b5bac1;
-      --accent: #dbdee1;
-      --ok: #3ba55c;
-      --warn: #faa81a;
-      --danger: #ed4245;
-      --chip: #22242a;
+      color-scheme: dark;
+      --bg: #121317;
+      --raised: #1b1d23;
+      --sunk: #0c0d10;
+      --line: #2d3038;
+      --text: #f1f2f4;
+      --muted: #a4aab6;
+      --accent: #ffa67a;
+      --accent-ink: #26120a;
+      --bad: #ff8d8f;
+      --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      --mono: "Cascadia Code", Consolas, ui-monospace, "SF Mono", Menlo, monospace;
     }
-/* e */
+
     * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: Inter, Segoe UI, Arial, sans-serif;
-      line-height: 1.5;
-      color: var(--text);
-      background:
-        radial-gradient(circle at 8% -20%, #1d1f24 0%, transparent 45%),
-        radial-gradient(circle at 90% -30%, #17191d 0%, transparent 40%),
-        var(--bg);
-      scroll-behavior: smooth;
-    }
-
-    .wrap {
-      max-inline-size: 1460px;
-      margin-inline: auto;
-      padding: 28px 20px 72px;
-      display: grid;
-      gap: 16px;
-    }
-
-    .hero {
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      background: linear-gradient(140deg, #1f2126, #141518 55%);
-      box-shadow: 0 22px 44px rgba(0, 0, 0, .35);
-      padding: 22px;
-      display: grid;
-      gap: 14px;
-    }
-
-    .hero-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: clamp(24px, 3vw, 34px);
-      letter-spacing: .3px;
-    }
-
-    p {
-      margin: 0;
-      color: var(--muted);
-    }
-
-    .chip {
-      border: 1px solid #33363d;
-      border-radius: 999px;
-      background: var(--chip);
-      color: #dbdee1;
-      padding: 6px 10px;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-
-    .toolbar {
-      display: grid;
-      grid-template-columns: 1fr auto auto auto;
-      gap: 12px;
-    }
-
-    .input, .btn {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      font: inherit;
-      color: var(--text);
-      background: #111216;
-      padding: 11px 13px;
-    }
-
-    .btn {
-      cursor: pointer;
-      font-weight: 600;
-      background: linear-gradient(180deg, #2a2d33, #1f2126);
-      transition: transform .14s ease, filter .14s ease;
-    }
-
-    .btn-link {
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .btn:hover {
-      transform: translateY(-1px);
-      filter: brightness(1.08);
-    }
-
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 12px;
-    }
-
-    .stat {
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--panel);
-      padding: 14px;
-      display: grid;
-      gap: 6px;
-    }
-
-    .stat .k { color: var(--muted); font-size: 13px; }
-    .stat .v { font-size: 25px; font-weight: 700; }
-
-    .layout {
-      display: grid;
-      grid-template-columns: 390px 1fr;
-      gap: 14px;
-      align-items: start;
-    }
-
-    .card {
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      background: var(--bg-soft);
-      padding: 16px;
-      display: grid;
-      gap: 12px;
-    }
-
-    .section-title {
-      margin: 0;
-      font-size: 18px;
-      color: var(--accent);
-    }
-
-    .guide {
-      border-style: dashed;
-      background: linear-gradient(180deg, #17191d, #141518);
-    }
-
-    .guide-simple {
-      display: grid;
-      gap: 10px;
-      font-size: 14px;
-    }
-
-    .guide-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 12px;
-    }
-
-    .guide-step {
-      border: 1px solid #34373e;
-      border-radius: 12px;
-      padding: 12px;
-      background: #16181c;
-      display: grid;
-      gap: 6px;
-      font-size: 13px;
-    }
-
-    .card h2 {
-      margin: 0;
-      color: var(--accent);
-      font-size: 16px;
-    }
-
-    .tester {
-      display: grid;
-      gap: 10px;
-    }
-
-    .tester-row {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px;
-    }
-
-    .quick {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-content: flex-start;
-    }
-
-    .result {
-      border: 1px dashed #34373e;
-      border-radius: 10px;
-      background: #15171b;
-      padding: 12px;
-      font-size: 12px;
-      min-block-size: 150px;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .routes {
-      display: grid;
-      gap: 6px;
-      font-size: 13px;
-    }
-
-    .tag-summary {
-      border: 1px solid #34373e;
-      border-radius: 10px;
-      padding: 8px;
-      background: #17191d;
-      display: grid;
-      gap: 6px;
-      font-size: 12px;
-    }
-
-    .route {
-      border: 1px solid #34373e;
-      border-radius: 10px;
-      padding: 10px;
-      background: #17191d;
-    }
-
-    .family {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--panel);
-      padding: 12px;
-      display: grid;
-      gap: 10px;
-    }
-
-    .family-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .family-list {
-      display: grid;
-      gap: 10px;
-    }
-
-    .chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .providers {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-      gap: 12px;
-    }
-
-    .provider {
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--panel);
-      padding: 12px;
-      display: grid;
-      gap: 8px;
-    }
-
-    .provider h3 {
-      margin: 0;
-      font-size: 15px;
-      color: var(--accent);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .provider h3 .tag-count {
-      font-size: 11px;
-      background: var(--chip);
-      color: var(--muted);
-      padding: 2px 6px;
-      border-radius: 8px;
-      font-weight: normal;
-    }
-
-    .map {
-      display: grid;
-      gap: 4px;
-      padding-inline-end: 4px;
-      font-size: 12px;
-      max-height: 200px;
-      overflow-y: auto;
-    }
-
-    .map-item {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 8px;
-      align-items: center;
-      padding: 4px 8px;
-      border-radius: 6px;
-      background: var(--bg-soft);
-      border: 1px solid transparent;
-      transition: border-color 0.2s ease;
-    }
-
-    .map-item:hover {
-      border-color: var(--line);
-    }
-
-    .map-key {
-      font-weight: 500;
-      color: var(--text);
-    }
-
-    .map-value {
-      color: var(--muted);
-      font-style: italic;
-    }
-
-    .ok { color: var(--ok); }
-    .warn { color: var(--warn); }
-    .danger { color: var(--danger); }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; font: 16px/1.55 var(--sans); color: var(--text); background: var(--bg); }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    [hidden] { display: none !important; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    p { margin: 0; }
+    h1, h2 { margin: 0; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+    h2 { font-size: 28px; }
+    code, pre { font-family: var(--mono); font-size: .9em; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .muted { color: var(--muted); }
 
-    @media (max-inline-size: 990px) {
-      .toolbar { grid-template-columns: 1fr; }
-      .layout { grid-template-columns: 1fr; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding: 20px 0; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .brand svg { width: 26px; height: 26px; fill: var(--accent); }
+    nav { display: flex; gap: 20px; flex-wrap: wrap; }
+    nav a { color: var(--muted); text-decoration: none; }
+    nav a:hover { color: var(--text); }
+
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 56px; align-items: center; padding: 40px 0 56px; }
+    .hero h1 { font-size: clamp(36px, 5.2vw, 58px); }
+    .lead { margin: 20px 0 28px; max-width: 46ch; font-size: 18px; color: var(--muted); }
+    .endpoint { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 460px; padding: 6px 6px 6px 16px; border-radius: 10px; background: var(--sunk); }
+    .endpoint code { overflow-wrap: anywhere; }
+
+    .btn { flex: none; min-height: 40px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); font-weight: 600; }
+    .btn:hover { border-color: var(--muted); }
+    .btn.main { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+    .btn.main:hover { filter: brightness(1.08); }
+
+    .tester { border: 1px solid var(--line); border-radius: 14px; background: var(--raised); overflow: hidden; scroll-margin-top: 16px; }
+    .tester form { display: flex; gap: 8px; padding: 12px; }
+    .field { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunk); }
+    .field::placeholder { color: var(--muted); }
+    .tester .field { font-family: var(--mono); font-size: 14px; }
+    .stage { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; height: 280px; padding: 8px; overflow: auto; background: var(--sunk); text-align: center; }
+    .stage img { max-width: 100%; max-height: 264px; border-radius: 6px; }
+    .stage.many img { max-width: calc(50% - 4px); max-height: 128px; }
+    .stage p { max-width: 34ch; padding: 0 12px; }
+    .meta { display: flex; flex-wrap: wrap; gap: 4px 18px; min-height: 45px; padding: 10px 14px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .meta b { color: var(--text); font-weight: 600; }
+    .meta .fail { color: var(--bad); }
+    details { border-top: 1px solid var(--line); }
+    summary { padding: 10px 14px; cursor: pointer; font-size: 14px; color: var(--muted); }
+    pre { margin: 0; overflow: auto; }
+    details pre { max-height: 260px; padding: 0 14px 14px; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; margin: 0; padding: 28px 0; border-block: 1px solid var(--line); }
+    .stats div { display: flex; flex-direction: column; }
+    .stats dd { order: -1; margin: 0; font-size: 36px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .stats dt { font-weight: 600; }
+    .stats small { color: var(--muted); font-size: 14px; }
+    .notice { display: flex; align-items: center; gap: 16px; margin-top: 20px; color: var(--bad); }
+
+    section.block { padding: 64px 0 0; }
+    .block > p { margin-top: 10px; max-width: 65ch; }
+    .bar { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 16px; }
+    .bar .field { flex: 1 1 240px; width: auto; }
+    .modes { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .modes button { min-height: 38px; padding: 6px 16px; border: 0; background: none; color: var(--muted); font-weight: 600; }
+    .modes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+    .modes button:focus-visible { outline-offset: -4px; }
+
+    .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+    .cat { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 0 8px; min-height: 66px; padding: 10px 14px; border: 1px solid transparent; border-radius: 10px; background: var(--raised); text-align: left; }
+    .cat:hover { border-color: var(--accent); }
+    .cat b { overflow-wrap: anywhere; }
+    .cat span { font-size: 13px; color: var(--muted); }
+    .cat .also { grid-column: 1 / -1; overflow-wrap: anywhere; }
+    #catNote { margin-top: 16px; }
+
+    .scroll { overflow-x: auto; margin-top: 24px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 11px 16px 11px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { font-size: 14px; color: var(--muted); font-weight: 600; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td code { white-space: nowrap; }
+
+    .use { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 24px; }
+    .use h3 { margin: 0 0 10px; font-size: 16px; }
+    .use pre { padding: 16px; border-radius: 10px; background: var(--sunk); font-size: 13.5px; line-height: 1.6; }
+    footer { margin-top: 72px; padding: 24px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 20px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .use { grid-template-columns: minmax(0, 1fr); }
     }
+    @media (max-width: 480px) {
+      .wrap { padding: 0 16px; }
+      .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   </style>
 </head>
 <body>
-  <main class="wrap">
-    <section class="hero">
-      <div class="hero-top">
+  <div class="wrap">
+    <header>
+      <a class="brand" href="/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="21" rx="7.5" ry="6"/><circle cx="6.5" cy="13.5" r="3"/><circle cx="12.5" cy="8" r="3.2"/><circle cx="19.5" cy="8" r="3.2"/><circle cx="25.5" cy="13.5" r="3"/></svg>
+        Phawse API
+      </a>
+      <nav aria-label="Page sections">
+        <a href="#categories">Categories</a>
+        <a href="#use">How to use</a>
+        <a href="#routes">Routes</a>
+        <a href="#sources">Sources</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="hero">
         <div>
-          <h1>Phawse API Studio</h1>
-          <p>Simple explorer for routes, family aliases, and provider mappings.</p>
-        </div>
-        <span class="chip">Strict Family Matching</span>
-      </div>
-      <div class="toolbar">
-        <input class="input" id="search" placeholder="Filter tags, routes, providers (ex: hug, hentai, purrbot)" />
-        <button class="btn" id="reload">Reload Data</button>
-        <button class="btn" id="testPinch">Test /sfw/pinch</button>
-        <a class="btn btn-link" href="#howto">How To Use</a>
-      </div>
-    </section>
-
-    <section class="stats" id="stats"></section>
-
-    <section class="layout">
-      <aside class="card">
-        <h2 class="section-title">Quick Tester</h2>
-        <p style="margin: 0; font-size: 13px; color: var(--muted);">Test API endpoints. Enter a path like /sfw/hug or /nsfw/thighs. Results show JSON response and preview image if available.</p>
-        <div class="tester">
-          <div class="tester-row">
-            <input class="input" id="endpointInput" value="/sfw/pinch" />
-            <button class="btn" id="runTest">Run</button>
+          <h1>Ask for a hug, get an anime GIF</h1>
+          <p class="lead">Name a category and the API sends back one random match as JSON, picked from several anime image sites. You don't need a key.</p>
+          <div class="endpoint">
+            <code id="exampleUrl">https://api.phawse.lol/sfw/hug</code>
+            <button class="btn" id="copy" type="button">Copy</button>
           </div>
-          <div class="quick">
-            <button class="btn" data-q="/sfw/pinch">sfw/pinch</button>
-            <button class="btn" data-q="/sfw/disgust">sfw/disgust</button>
-            <button class="btn" data-q="/sfw/kitsune">sfw/kitsune</button>
-            <button class="btn" data-q="/sfw/comfy">sfw/comfy</button>
-            <button class="btn" data-q="/sfw/fluff">sfw/fluff</button>
-            <button class="btn" data-q="/sfw/tail">sfw/tail</button>
-            <button class="btn" data-q="/nsfw/suck">nsfw/suck</button>
-            <button class="btn" data-q="/nsfw/hentai">nsfw/hentai</button>
-            <button class="btn" data-q="/nsfw/anal">nsfw/anal</button>
-            <button class="btn" data-q="/nsfw/fuck">nsfw/fuck</button>
-            <button class="btn" data-q="/nsfw/solo">nsfw/solo</button>
-            <button class="btn" data-q="/nsfw/solomale">nsfw/solomale</button>
-            <button class="btn" data-q="/nsfw/pussylick">nsfw/pussylick</button>
-            <button class="btn" data-q="/nsfw/yaoi">nsfw/yaoi</button>
-            <button class="btn" data-q="/nsfw/yuri">nsfw/yuri</button>
-            <button class="btn" data-q="/nsfw/thighs">nsfw/thighs</button>
-            <button class="btn" data-q="/nsfw/underboob">nsfw/underboob</button>
-            <button class="btn" data-q="/nsfw/zettairyouiki">nsfw/zettairyouiki</button>
-            <button class="btn" data-q="/nsfw/gag">nsfw/gag</button>
-          </div>
-          <div class="result" id="testResult">Run a test to inspect live endpoint status + response.</div>
         </div>
 
-        <h2 style="margin-block-start: 6px;" class="section-title">Routes</h2>
-        <div class="routes" id="routes"></div>
+        <div class="tester" id="tester">
+          <form id="testForm">
+            <input class="field" id="path" aria-label="API path to test" value="/sfw/hug" spellcheck="false" autocomplete="off" autocapitalize="off" />
+            <button class="btn main">Send</button>
+          </form>
+          <div class="stage" id="stage"><p class="muted">Press Send to fetch a GIF.</p></div>
+          <div class="meta" id="meta" role="status"></div>
+          <details>
+            <summary>JSON response</summary>
+            <pre id="json">Nothing sent yet.</pre>
+          </details>
+        </div>
+      </div>
 
-        <h2 style="margin-block-start: 6px;" class="section-title">All Active Tags</h2>
-        <div class="tag-summary" id="tagSummary"></div>
-      </aside>
+      <dl class="stats" id="stats"></dl>
+      <div class="notice" id="notice" role="alert" hidden>
+        <span>The category list didn't load, so the numbers are missing.</span>
+        <button class="btn" id="retry" type="button">Try again</button>
+      </div>
 
-      <section class="card">
-        <h2 class="section-title">Category Families & Aliases</h2>
-        <div class="family-list" id="families"></div>
+      <section class="block" id="categories">
+        <h2>Categories</h2>
+        <p class="muted">Pick one to test it above. The smaller names are aliases that return the same thing.</p>
+        <div class="bar">
+          <div class="modes" role="group" aria-label="Content type">
+            <button type="button" data-mode="sfw" aria-pressed="true">SFW</button>
+            <button type="button" data-mode="nsfw" aria-pressed="false">NSFW (18+)</button>
+          </div>
+          <input class="field" id="search" type="search" aria-label="Find a category" placeholder="Find a category or alias" />
+        </div>
+        <div class="cats" id="cats"></div>
+        <p class="muted" id="catNote"></p>
       </section>
-    </section>
 
-    <section class="card">
-      <h2 class="section-title">SFW Provider Mappings</h2>
-      <div class="providers" id="sfwProviders"></div>
-    </section>
+      <section class="block" id="use">
+        <h2>How to use it</h2>
+        <div class="use">
+          <div>
+            <h3>JavaScript</h3>
+            <pre><code>const res = await fetch('https://api.phawse.lol/sfw/hug');
+if (!res.ok) throw new Error('No GIF found');
 
-    <section class="card">
-      <h2 class="section-title">NSFW Provider Mappings</h2>
-      <div class="providers" id="nsfwProviders"></div>
-    </section>
+const gif = await res.json();
+console.log(gif.url);</code></pre>
+          </div>
+          <div>
+            <h3>Python</h3>
+            <pre><code>import requests
 
-    <section class="card guide" id="howto">
-      <h2 class="section-title">How To Use The API</h2>
-      <div class="guide-simple">
-        <div><strong>1) Get a result</strong> — Use <b>/sfw/{tag}</b> (or <b>/gif/{tag}</b>) for safe content, and <b>/nsfw/{tag}</b> for NSFW.</div>
-        <div><strong>2) Check aliases</strong> — Use <b>/resolve?category=yourtag</b> to see how a tag maps into its family.</div>
-        <div><strong>3) Inspect providers</strong> — Use <b>/sources</b> to see supported tags and canonical-to-source mappings.</div>
-        <div><strong>4) Search/batch</strong> — Use <b>/sfw/search</b>, <b>/nsfw/search</b>, <b>/sfw/batch</b>, and <b>/nsfw/batch</b>.</div>
-      </div>
-    </section>
-  </main>
+res = requests.get('https://api.phawse.lol/sfw/hug')
+res.raise_for_status()
+
+print(res.json()['url'])</code></pre>
+          </div>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Field</th><th>What it holds</th></tr></thead>
+            <tbody>
+              <tr><td><code>url</code></td><td>The file, served through this API</td></tr>
+              <tr><td><code>original_url</code></td><td>The same file on the site it came from</td></tr>
+              <tr><td><code>source</code></td><td>The site it came from</td></tr>
+              <tr><td><code>category</code></td><td>The name you asked for</td></tr>
+              <tr><td><code>canonical_category</code></td><td>The main category that name belongs to</td></tr>
+              <tr><td><code>nsfw</code></td><td><code>true</code> or <code>false</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="muted">If nothing matches, <code>/sfw</code> and <code>/nsfw</code> return a 404 with an <code>error</code> message. A few categories, such as <code>kitsune</code> and <code>waifu</code>, can return a still image.</p>
+      </section>
+
+      <section class="block" id="routes">
+        <h2>Routes</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Path</th><th>What it does</th></tr></thead>
+          <tbody id="routeRows"></tbody>
+        </table></div>
+      </section>
+
+      <section class="block" id="sources">
+        <h2>Sources</h2>
+        <p class="muted">Every site the API is set up to ask, and how many categories it's listed for. Some need a key or go offline at times, so a listed site may not answer.</p>
+        <div class="scroll"><table>
+          <thead><tr><th>Source</th><th class="num">SFW categories</th><th class="num">NSFW categories</th></tr></thead>
+          <tbody id="sourceRows"></tbody>
+        </table></div>
+      </section>
+    </main>
+
+    <footer>The numbers on this page are counted from <a href="/schema">/schema</a> and <a href="/sources">/sources</a> each time it loads.</footer>
+  </div>
 
   <script>
-    const state = { schema: null, sources: null, filter: '' };
+    const SOURCE_NAMES = {
+      nekosbest: 'nekos.best', nekoslife: 'nekos.life', kawaiired: 'kawaii.red', otakugif: 'OtakuGIFs',
+      purrbot: 'PurrBot', gifukai: 'Gifukai', giphy: 'GIPHY', konachan: 'Konachan', nekosapi: 'NekosAPI',
+      e621: 'e621', xbooru: 'Xbooru', tbib: 'TBIB', yandere: 'yande.re', donmai: 'Danbooru',
+      rule34: 'Rule34', gelbooru: 'Gelbooru'
+    };
+    // Listed in /sources, but these sources never return a usable SFW GIF for the category.
+    // Without this the SFW count would be too high. Another source for the category still counts.
+    const DEAD_LISTINGS = new Set(['sfw/konachan/cringe', 'sfw/otakugif/gag']);
 
-    const searchInput = document.getElementById('search');
-    const reloadBtn = document.getElementById('reload');
-    const testPinchBtn = document.getElementById('testPinch');
-    const endpointInput = document.getElementById('endpointInput');
-    const runTestBtn = document.getElementById('runTest');
-    const testResult = document.getElementById('testResult');
+    const $ = id => document.getElementById(id);
+    const state = { categories: [], sources: [], routes: {}, mode: 'sfw', loadMs: null, ready: false };
+    let latestTest = 0;
 
-    function uniqueSorted(values) {
-      return [...new Set((values || []).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b)));
+    function el(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
     }
 
-    function match(text) {
-      if (!state.filter) return true;
-      return String(text || '').toLowerCase().includes(state.filter);
+    // A source with no category list, such as GIPHY, searches for any word, so it proves nothing about a category.
+    const searchesAnyWord = config => !config.supportedTags && !Object.keys(config.canonicalToSource || {}).length;
+
+    // Mirrors how the API decides which sources to ask for a category.
+    function covers(config, name, aliases) {
+      if (config.canonicalToSource?.[name]) return true;
+      const listed = config.supportedTags || [];
+      return config.supportsAliasTags ? aliases.some(alias => listed.includes(alias)) : listed.includes(name);
     }
 
-    function setResult(text, tone = 'muted') {
-      testResult.className = `result ${tone}`;
-      testResult.textContent = text;
-    }
-
-    async function runEndpointTest(path) {
-      const target = path.startsWith('/') ? path : `/${path}`;
-      setResult(`Testing ${target} ...`, 'warn');
-      try {
-        const start = performance.now();
-        const res = await fetch(target, { cache: 'no-store' });
-        const ms = Math.round(performance.now() - start);
-        const body = await res.json().catch(() => ({}));
-        const preview = JSON.stringify(body).slice(0, 360);
-        let display = `status=${res.status} | ${ms}ms\n${preview}`;
-        if (body.url && typeof body.url === 'string') {
-          display += `\n\n<img src="${body.url}" alt="Result" style="max-width: 100%; max-height: 200px; border-radius: 8px; margin-top: 8px;">`;
+    function readData(schema, sources) {
+      state.routes = schema.routes;
+      state.categories = Object.entries(schema.families).map(([name, aliases]) => {
+        const category = { name, aliases };
+        for (const mode of ['sfw', 'nsfw']) {
+          category[mode] = Object.entries(sources[mode])
+            .filter(([key, config]) => covers(config, name, aliases) && !DEAD_LISTINGS.has(`${mode}/${key}/${name}`))
+            .map(([key]) => key);
         }
-        setResult(display, res.ok ? 'ok' : 'danger');
-      } catch (error) {
-        setResult(`Request failed: ${error.message}`, 'danger');
-      }
+        return category;
+      }).sort((a, b) => a.name.localeCompare(b.name));
+
+      // Konachan is in both lists, so count each source once.
+      const keys = [...new Set([...Object.keys(sources.sfw), ...Object.keys(sources.nsfw)])];
+      state.sources = keys.map(key => {
+        const source = { name: SOURCE_NAMES[key] || key };
+        for (const mode of ['sfw', 'nsfw']) {
+          const config = sources[mode][key];
+          source[mode] = !config ? null : searchesAnyWord(config) ? 'Any' : state.categories.filter(c => c[mode].includes(key)).length;
+        }
+        return source;
+      }).sort((a, b) => a.name.localeCompare(b.name));
     }
 
     function renderStats() {
-      const routes = Object.keys(state.schema?.routes || {});
-      const families = state.schema?.families || {};
-      const aliasCount = Object.values(families).reduce((sum, aliases) => sum + aliases.length, 0);
-      const sfwCount = Object.keys(state.sources?.sfw || {}).length;
-      const nsfwCount = Object.keys(state.sources?.nsfw || {}).length;
-      const sfwTags = uniqueSorted(
-        Object.values(state.sources?.sfw || {}).flatMap(cfg => [
-          ...(cfg?.supportedTags || []),
-          ...Object.keys(cfg?.canonicalToSource || {})
-        ])
-      );
-      const nsfwTags = uniqueSorted(
-        Object.values(state.sources?.nsfw || {}).flatMap(cfg => [
-          ...(cfg?.supportedTags || []),
-          ...Object.keys(cfg?.canonicalToSource || {})
-        ])
-      );
-
-      const blocks = [
-        ['Routes', routes.length, 'Public API routes'],
-        ['Families', Object.keys(families).length, 'Canonical groups'],
-        ['Aliases', aliasCount, 'Total aliases'],
-        ['Providers', sfwCount + nsfwCount, `${sfwCount} SFW / ${nsfwCount} NSFW`],
-        ['SFW Tags', sfwTags.length, 'Unique mapped + supported'],
-        ['NSFW Tags', nsfwTags.length, 'Unique mapped + supported']
-      ];
-
-      document.getElementById('stats').innerHTML = blocks
-        .map(([k, v, s]) => `<article class="stat"><span class="k">${k}</span><span class="v">${v}</span><span class="muted">${s}</span></article>`)
-        .join('');
+      const working = state.categories.filter(c => c.sfw.length || c.nsfw.length);
+      const count = mode => state.sources.filter(s => s[mode] !== null).length;
+      const rows = state.ready ? [
+        [state.categories.filter(c => c.sfw.length).length, 'SFW categories', 'with a source'],
+        [state.categories.filter(c => c.nsfw.length).length, 'NSFW categories', 'with a source'],
+        [new Set(working.flatMap(c => c.aliases)).size, 'Names you can use', 'categories and aliases'],
+        [state.sources.length, 'Sources', `${count('sfw')} SFW, ${count('nsfw')} NSFW`],
+        [`${state.loadMs} ms`, 'API reply time', 'measured from your browser']
+      ] : ['SFW categories', 'NSFW categories', 'Names you can use', 'Sources', 'API reply time'].map(label => ['–', label, '']);
+      $('stats').replaceChildren(...rows.map(([value, label, note]) =>
+        el('div', {}, el('dt', { textContent: label }), el('dd', { textContent: value }), el('small', { textContent: note }))));
     }
 
-    function renderRoutes() {
-      const entries = Object.entries(state.schema?.routes || {})
-        .filter(([route, desc]) => match(`${route} ${desc}`));
+    function renderCategories() {
+      if (!state.ready) return;
+      const { mode } = state;
+      const query = $('search').value.trim().toLowerCase();
+      const available = state.categories.filter(c => c[mode].length);
+      const shown = available.filter(c => [c.name, ...c.aliases].some(name => name.includes(query)));
 
-      document.getElementById('routes').innerHTML = entries.length
-        ? entries.map(([route, desc]) => `<div class="route"><strong>${route}</strong><div class="muted">${desc}</div></div>`).join('')
-        : '<div class="muted">No route matches.</div>';
+      $('cats').replaceChildren(...shown.map(c => {
+        const also = c.aliases.filter(alias => alias !== c.name).join(', ');
+        const button = el('button', { type: 'button', className: 'cat' },
+          el('b', { textContent: c.name }),
+          el('span', { textContent: `${c[mode].length} ${c[mode].length === 1 ? 'source' : 'sources'}` }),
+          el('span', { className: 'also', textContent: also }));
+        button.addEventListener('click', () => {
+          $('path').value = `/${mode}/${c.name}`;
+          runTest();
+          $('tester').scrollIntoView({ block: 'nearest' });
+        });
+        return button;
+      }));
+
+      const empty = state.categories.filter(c => !c.sfw.length && !c.nsfw.length).map(c => c.name);
+      $('catNote').textContent = !shown.length ? `No ${mode.toUpperCase()} category matches "${query}".`
+        : empty.length && mode === 'sfw' && !query ? `No working source yet: ${empty.join(', ')}.` : '';
     }
 
-    function renderTagSummary() {
-      const sfw = Object.values(state.sources?.sfw || {});
-      const nsfw = Object.values(state.sources?.nsfw || {});
-
-      const sfwTags = uniqueSorted(sfw.flatMap(cfg => [
-        ...(cfg?.supportedTags || []),
-        ...Object.keys(cfg?.canonicalToSource || {})
-      ])).filter(tag => match(`sfw ${tag}`));
-
-      const nsfwTags = uniqueSorted(nsfw.flatMap(cfg => [
-        ...(cfg?.supportedTags || []),
-        ...Object.keys(cfg?.canonicalToSource || {})
-      ])).filter(tag => match(`nsfw ${tag}`));
-
-      document.getElementById('tagSummary').innerHTML = `
-        <div><strong>SFW</strong> <span class="muted">(${sfwTags.length})</span></div>
-        <div class="chips">${sfwTags.map(tag => `<span class="chip">${tag}</span>`).join('') || '<span class="muted">No SFW tags match.</span>'}</div>
-        <div><strong>NSFW</strong> <span class="muted">(${nsfwTags.length})</span></div>
-        <div class="chips">${nsfwTags.map(tag => `<span class="chip">${tag}</span>`).join('') || '<span class="muted">No NSFW tags match.</span>'}</div>
-      `;
+    function renderTables() {
+      $('routeRows').replaceChildren(...Object.entries(state.routes).map(([path, text]) =>
+        el('tr', {}, el('td', {}, el('code', { textContent: path })), el('td', { textContent: text }))));
+      $('sourceRows').replaceChildren(...state.sources.map(s =>
+        el('tr', {}, el('td', { textContent: s.name }),
+          el('td', { className: 'num', textContent: s.sfw ?? '–' }),
+          el('td', { className: 'num', textContent: s.nsfw ?? '–' }))));
     }
 
-    function renderFamilies() {
-      const families = state.schema?.families || {};
-      const html = Object.entries(families)
-        .filter(([name, aliases]) => match(name) || aliases.some(alias => match(alias)))
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([name, aliases]) => `
-          <article class="family">
-            <div class="family-head">
-              <strong>${name}</strong>
-              <span class="chip">${aliases.length} alias(es)</span>
-            </div>
-            <div class="chips">${aliases.map(alias => `<span class="chip">${alias}</span>`).join('')}</div>
-          </article>
-        `)
-        .join('');
-
-      document.getElementById('families').innerHTML = html || '<div class="muted">No family matches filter.</div>';
-    }
-
-    function providerCard(name, config) {
-      const supported = uniqueSorted(config?.supportedTags || []);
-      const supportedVisible = supported.filter(tag => match(`${name} ${tag}`));
-      const rows = Object.entries(config?.canonicalToSource || {})
-        .filter(([from, to]) => match(`${name} ${from} ${to}`))
-        .sort((a, b) => a[0].localeCompare(b[0]));
-
-      if (!rows.length && !supportedVisible.length) return '';
-
-      return `
-        <article class="provider">
-          <h3>${name} <span class="tag-count">${Object.keys(config?.canonicalToSource || {}).length} tags</span></h3>
-          <div class="muted">Alias tags: ${config?.supportsAliasTags ? 'enabled' : 'disabled'}</div>
-          <div class="muted">Supported source tags (${supported.length})</div>
-          <div class="chips">${supportedVisible.map(tag => `<span class="chip">${tag}</span>`).join('') || '<span class="muted">No supported tags match.</span>'}</div>
-          <div class="muted">Canonical tag → provider source tag (${Object.keys(config?.canonicalToSource || {}).length})</div>
-          <div class="map">
-            ${rows.map(([from, to]) => `<div class="map-item"><span class="map-key">${from}</span><span class="map-value">${to}</span></div>`).join('') || '<div class="muted">No mappings match.</div>'}
-          </div>
-        </article>
-      `;
-    }
-
-    function renderProviders() {
-      const sfw = Object.entries(state.sources?.sfw || {})
-        .map(([name, cfg]) => providerCard(name, cfg))
-        .filter(Boolean)
-        .join('');
-
-      const nsfw = Object.entries(state.sources?.nsfw || {})
-        .map(([name, cfg]) => providerCard(name, cfg))
-        .filter(Boolean)
-        .join('');
-
-      document.getElementById('sfwProviders').innerHTML = sfw || '<div class="muted">No SFW provider matches filter.</div>';
-      document.getElementById('nsfwProviders').innerHTML = nsfw || '<div class="muted">No NSFW provider matches filter.</div>';
-    }
-
-    function render() {
-      renderStats();
-      renderRoutes();
-      renderTagSummary();
-      renderFamilies();
-      renderProviders();
+    async function getJson(path) {
+      const res = await fetch(path, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`${path} returned ${res.status}`);
+      return res.json();
     }
 
     async function loadData() {
+      $('notice').hidden = true;
       try {
-        const [schemaRes, sourcesRes] = await Promise.all([
-          fetch('/schema', { cache: 'no-store' }),
-          fetch('/sources', { cache: 'no-store' })
-        ]);
+        const start = performance.now();
+        const schema = await getJson('/schema');
+        state.loadMs = Math.round(performance.now() - start);
+        readData(schema, await getJson('/sources'));
+        state.ready = true;
+      } catch {
+        state.ready = false;
+        $('notice').hidden = false;
+      }
+      renderStats();
+      renderCategories();
+      renderTables();
+    }
 
-        const [schema, sources] = await Promise.all([
-          schemaRes.json(),
-          sourcesRes.json()
-        ]);
+    // Accepts the shapes of /sfw/x, /search and /batch.
+    function findMedia(body) {
+      const items = Array.isArray(body?.results) ? body.results.map(item => item?.result || item) : [body];
+      return items.filter(item => /^https?:\/\//.test(item?.url || ''));
+    }
 
-        state.schema = schema;
-        state.sources = sources;
-        render();
-      } catch (error) {
-        document.getElementById('stats').innerHTML = `<article class="stat"><span class="k danger">Failed to load</span><span class="muted">${error.message}</span></article>`;
+    function showMedia(items) {
+      const images = items.map(item => {
+        const image = el('img', { alt: `${item.category} result from ${item.source}`, src: item.url });
+        image.addEventListener('error', () => image.replaceWith(el('p', { className: 'muted', textContent: "This file didn't load. Send again for another one." })));
+        return image;
+      });
+      $('stage').classList.toggle('many', images.length > 1);
+      $('stage').replaceChildren(...images);
+    }
+
+    function showMessage(text) {
+      $('stage').classList.remove('many');
+      $('stage').replaceChildren(el('p', { className: 'muted', textContent: text }));
+    }
+
+    async function runTest() {
+      const test = ++latestTest;
+      const target = new URL($('path').value.trim().replace(/^\/*/, '/'), location.origin);
+      const path = target.pathname + target.search;
+      $('path').value = path;
+      $('meta').replaceChildren();
+      $('json').textContent = '';
+      showMessage('Loading…');
+
+      try {
+        const start = performance.now();
+        const res = await fetch(path, { cache: 'no-store' });
+        const text = await res.text();
+        const ms = Math.round(performance.now() - start);
+        if (test !== latestTest) return;
+
+        let body = null;
+        try { body = JSON.parse(text); } catch { /* Not every path returns JSON. */ }
+        const items = findMedia(body);
+        const sources = [...new Set(items.map(item => item.source))].join(', ');
+        const facts = [['Status', res.status, !res.ok], ['Time', `${ms} ms`], ...(sources ? [['Source', sources]] : [])];
+        $('meta').replaceChildren(...facts.map(([label, value, fail]) =>
+          el('span', {}, `${label} `, el('b', { className: fail ? 'fail' : '', textContent: value }))));
+        $('json').textContent = body ? JSON.stringify(body, null, 2) : "This path didn't return JSON.";
+
+        if (!items.length) {
+          showMessage(res.ok && body ? 'No image in this response. Open the JSON below to read it.' : body?.error || "This path didn't return JSON.");
+        } else if (items.some(item => item.nsfw !== false)) {
+          const button = el('button', { type: 'button', className: 'btn', textContent: 'Show NSFW image (18+)' });
+          button.addEventListener('click', () => showMedia(items));
+          $('stage').classList.remove('many');
+          $('stage').replaceChildren(button);
+        } else {
+          showMedia(items);
+        }
+      } catch {
+        if (test === latestTest) showMessage("The request didn't go through. Check your connection and send it again.");
       }
     }
 
-    searchInput.addEventListener('input', (e) => {
-      state.filter = String(e.target.value || '').trim().toLowerCase();
-      render();
+    $('testForm').addEventListener('submit', event => { event.preventDefault(); runTest(); });
+    $('search').addEventListener('input', renderCategories);
+    $('retry').addEventListener('click', loadData);
+    $('copy').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText($('exampleUrl').textContent);
+        $('copy').textContent = 'Copied';
+      } catch {
+        getSelection().selectAllChildren($('exampleUrl'));
+        $('copy').textContent = 'Selected';
+      }
+      setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
     });
+    document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', () => {
+      state.mode = button.dataset.mode;
+      document.querySelectorAll('[data-mode]').forEach(other => other.setAttribute('aria-pressed', other === button));
+      renderCategories();
+    }));
 
-    reloadBtn.addEventListener('click', loadData);
-    runTestBtn.addEventListener('click', () => runEndpointTest(endpointInput.value));
-    testPinchBtn.addEventListener('click', () => runEndpointTest('/sfw/pinch'));
-
-    document.querySelectorAll('[data-q]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        endpointInput.value = btn.getAttribute('data-q');
-        runEndpointTest(endpointInput.value);
-      });
-    });
-
+    renderStats();
     loadData();
+    // One SFW example to start with. NSFW images only ever load after a click.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) runTest();
   </script>
 </body>
 </html>
