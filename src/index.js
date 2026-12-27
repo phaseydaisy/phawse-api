@@ -398,31 +398,49 @@ const SFW_PROVIDER_MAP = {
 	}
 };
 
-// Tag names shared by xbooru, TBIB and Gelbooru.
+// Tag names shared by xbooru, TBIB and Gelbooru. Where a category has several, each search picks one at random.
 const ANIMATED_BOORU_TAGS = {
-	lewd: 'sex',
-	hentai: 'hentai',
-	fuck: 'sex',
+	lewd: ['sex', 'vaginal', 'oral'],
+	hentai: ['hentai', 'sex'],
+	fuck: ['sex', 'vaginal', 'missionary', 'doggystyle', 'cowgirl_position', 'girl_on_top'],
 	pussy: 'pussy',
-	blowjob: 'fellatio',
+	blowjob: ['fellatio', 'deepthroat'],
 	anal: 'anal',
-	cum: 'cum',
+	cum: ['cum', 'facial', 'cum_in_mouth', 'cum_in_pussy'],
 	pussylick: 'cunnilingus',
 	solo: '1girl solo',
-	solomale: '1boy solo',
-	threesomefff: 'threesome yuri',
-	threesomeffm: 'ffm_threesome',
-	threesomemmf: 'mmf_threesome',
+	solomale: ['solo male', 'male_focus solo', 'male_masturbation'],
+	threesomefff: ['threesome yuri', 'threesome 3girls', 'yuri 3girls'],
+	threesomeffm: ['ffm_threesome', 'threesome 2girls 1boy'],
+	threesomemmf: ['mmf_threesome', 'threesome 2boys 1girl'],
 	yaoi: 'yaoi',
-	yuri: 'yuri',
-	trap: 'trap',
-	neko: 'cat_girl',
+	yuri: ['yuri', 'tribadism'],
+	trap: ['trap', 'femboy', 'crossdressing'],
+	neko: ['cat_girl', 'cat_ears', 'nekomimi'],
 	waifu: '1girl',
-	kitsune: 'fox_girl',
+	kitsune: ['fox_girl', 'fox_ears'],
 	thighs: 'thighs',
 	zettairyouiki: 'zettai_ryouiki',
 	underboob: 'underboob',
-	gag: 'gag'
+	gag: ['gag', 'ball_gag']
+};
+
+// xbooru treats "solo" and "1girl" as the same tag, so it needs its own tags for these two.
+const XBOORU_TAGS = {
+	...ANIMATED_BOORU_TAGS,
+	solo: 'solo_female',
+	solomale: ['solo_male', 'male_only', 'male_masturbation']
+};
+
+// Tags that show a post does not fit the category it was found under.
+const GROUP_TAGS = [
+	'2girls', '3girls', 'multiple_girls', '2boys', '3boys', 'multiple_boys', 'hetero', 'yuri', 'yaoi', 'gay', 'sex',
+	'group_sex', 'threesome', 'gangbang', 'fellatio', 'cunnilingus', 'duo', 'male/female', 'male/male', 'female/female'
+];
+const CATEGORY_CONFLICTS = {
+	solo: new Set([...GROUP_TAGS, '1boy', 'male']),
+	solomale: new Set([...GROUP_TAGS, '1girl', 'female']),
+	threesomefff: new Set(['1boy', '2boys', 'multiple_boys', 'hetero', 'male', 'male/female', 'ffm_threesome', 'mmf_threesome'])
 };
 
 const NSFW_PROVIDER_MAP = {
@@ -448,7 +466,7 @@ const NSFW_PROVIDER_MAP = {
 	},
 	xbooru: {
 		supportsAliasTags: false,
-		canonicalToSource: ANIMATED_BOORU_TAGS
+		canonicalToSource: XBOORU_TAGS
 	},
 	tbib: {
 		supportsAliasTags: false,
@@ -647,6 +665,11 @@ function isAnimePost(tags, source, requireSignal) {
 	const list = toTagList(tags);
 	if (list.some(isNonAnimeTag)) return false;
 	return !requireSignal || list.some(tag => ANIME_SIGNAL_TAG.test(tag)) || ANIME_SIGNAL_SOURCE.test(String(source || ''));
+}
+
+function fitsCategory(tags, canonical) {
+	const conflicts = CATEGORY_CONFLICTS[canonical];
+	return !conflicts || !toTagList(tags).some(tag => conflicts.has(tag));
 }
 
 // Every NSFW result must pass this. A post with no tags cannot be checked, so it is rejected.
@@ -882,7 +905,8 @@ function buildProviderPlan(categoryInfo, nsfw) {
 
 	for (const [provider, cfg] of Object.entries(map)) {
 		const sourceTags = [];
-		const canonicalTag = cfg.canonicalToSource[categoryInfo.canonical];
+		const mapped = cfg.canonicalToSource[categoryInfo.canonical];
+		const canonicalTag = Array.isArray(mapped) ? shuffleArray(mapped)[0] : mapped;
 		if (canonicalTag) sourceTags.push(canonicalTag);
 
 		if (cfg.supportsAliasTags) {
@@ -1054,7 +1078,7 @@ async function fromAnimatedBooru(host, sourceTag, categoryInfo, nsfw) {
 	const results = [];
 	for (const post of shuffleArray(posts)) {
 		if (post?.rating !== 'explicit' || !passesNsfwAgeCheck(post?.tags)) continue;
-		if (!isAnimePost(post.tags, post.source, true)) continue;
+		if (!isAnimePost(post.tags, post.source, true) || !fitsCategory(post.tags, categoryInfo.canonical)) continue;
 		const fileUrl = post?.file_url || post?.sample_url || null;
 		if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('http')) continue;
 		if (isImageHeavyTag(categoryInfo.canonical)) {
@@ -1239,7 +1263,7 @@ async function fromGelbooru(sourceTag, categoryInfo, nsfw, env) {
 	const results = [];
 	for (const post of candidates) {
 		if (post?.rating !== 'explicit' || !passesNsfwAgeCheck(post?.tags)) continue;
-		if (!isAnimePost(post.tags, post.source, false)) continue;
+		if (!isAnimePost(post.tags, post.source, false) || !fitsCategory(post.tags, categoryInfo.canonical)) continue;
 		const fileUrl = post?.file_url || post?.sample?.url || post?.preview?.url || null;
 		if (!fileUrl || typeof fileUrl !== 'string' || !fileUrl.startsWith('http')) continue;
 
@@ -1257,7 +1281,7 @@ async function fromGelbooru(sourceTag, categoryInfo, nsfw, env) {
 
 // Results that already passed every check are kept for a while, so most requests need no upstream call.
 // Change POOL_VERSION whenever the filters change, so that results checked by older rules are dropped.
-const POOL_VERSION = 'v2';
+const POOL_VERSION = 'v3';
 const POOL_TTL_MS = 30 * 60 * 1000;
 const POOL_MAX = 60;
 const POOL_LOW = 15;
