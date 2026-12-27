@@ -2,10 +2,21 @@ name = "phawse-api"
 main = "src/index.js"
 compatibility_date = "2024-01-01"
 
+# Serves public/index.html as the home page.
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
 [vars]
 ENVIRONMENT = "production"
 
-# Add your API keys as secrets:
+# Optional provider credentials:
+# Set E621_USERNAME to your account name to enable the e621 provider:
+# E621_USERNAME = "your-e621-username"
 # wrangler secret put TENOR_API_KEY
+# wrangler secret put TENOR_CLIENT_KEY
 # wrangler secret put GIPHY_API_KEY
+# wrangler secret put KAWAII_API_TOKEN
+# wrangler secret put GELBOORU_USER_ID
+# wrangler secret put GELBOORU_API_KEY
 # wrangler secret put IMGUR_CLIENT_ID (optional)
